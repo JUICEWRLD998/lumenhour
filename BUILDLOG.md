@@ -13,7 +13,7 @@ What broke, why, and the fix.
   Fix: whoever opens a house picks a free number, and the contract keeps no counter at all.
 - **27 Dec. A real charger was pulled out of a laptop** and the contract accepted what the page saw: 16 dark seconds, starting
   one second after the page noticed. That house lived on an earlier copy of the contract:
-  [the open transaction](https://stellar.expert/explorer/testnet/tx/cd6bd1c3075ebb27366181de96efb2d6bb3dd931f41967e6ae928e8ccf8c32a1).
+  [the report](https://stellar.expert/explorer/testnet/tx/740253cc80a0bb9d8303f23c4979b34109cf14c8527e2e266dc9a0b17adc6f61).
 - **27 Dec. The demo broke because Stellar's public server answered "preflight queue full; retry later".** Every call now waits and
   asks again when the server is busy.
 - **27 Dec. The try page was blank in new Chrome.** `scrollTo` now returns a promise there, our effect passed it on, and React calls
