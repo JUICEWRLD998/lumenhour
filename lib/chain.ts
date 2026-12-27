@@ -13,6 +13,8 @@ export const TEST_TOKEN = Asset.native().contractId(NETWORK);
 /** Reads need a source account, but any address will do. */
 const NOBODY = StrKey.encodeEd25519PublicKey(new Uint8Array(32));
 export const UNITS = 10_000_000n;
+/** The most we offer to get in when the network is full, 0.001 XLM. It charges only what was needed. */
+const TOP_FEE = "10000";
 
 export const txLink = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
 export const contractLink = (id: string) => `https://stellar.expert/explorer/testnet/contract/${id}`;
@@ -78,7 +80,8 @@ export class Refused extends Error {
 export async function newAccount(): Promise<Keypair> {
   const key = Keypair.random();
   for (let attempt = 1; ; attempt++) {
-    const answer = await fetch(`https://friendbot.stellar.org/?addr=${key.publicKey()}`).catch(() => null);
+    const answer = await fetch(`https://friendbot.stellar.org/?addr=${key.publicKey()}`, { signal: AbortSignal.timeout(20_000) })
+      .catch(() => null);
     if (answer?.ok) return key;
     if (attempt === 4) throw new Error("Stellar’s test money service did not answer. Try again in a minute.");
     await sleep(1500 * attempt);
@@ -104,7 +107,7 @@ export async function submit<T>(
   const sequence = (await patient(() => server.getAccount(payer.publicKey()))).sequenceNumber();
   const prepare = async (auth?: xdr.SorobanAuthorizationEntry[]) => {
     const tx = new TransactionBuilder(new Account(payer.publicKey(), sequence), {
-      fee: BASE_FEE, networkPassphrase: NETWORK,
+      fee: TOP_FEE, networkPassphrase: NETWORK,
     }).addOperation(make(auth)).setTimeout(60).build();
     const sim = await patient(() => server.simulateTransaction(tx));
     if (rpc.Api.isSimulationError(sim)) throw new Refused(sim.error);
@@ -123,7 +126,7 @@ export async function submit<T>(
     ({ tx, sim } = await prepare(auth));
   }
 
-  const done = await deliver(rpc.assembleTransaction(tx, sim).build(), payer);
+  const done = await sendAndWait(rpc.assembleTransaction(tx, sim).build(), payer);
   return {
     hash: done.txHash,
     value: (done.returnValue ? scValToNative(done.returnValue) : undefined) as T,
@@ -133,27 +136,27 @@ export async function submit<T>(
 }
 
 /** Signs a finished transaction, sends it, and waits until it is in a ledger. */
-async function deliver(ready: Transaction, payer: Keypair): Promise<rpc.Api.GetSuccessfulTransactionResponse> {
+async function sendAndWait(ready: Transaction, payer: Keypair): Promise<rpc.Api.GetSuccessfulTransactionResponse> {
   ready.sign(payer);
   let sent = await patient(() => server.sendTransaction(ready));
   for (let i = 0; i < 5 && sent.status === "TRY_AGAIN_LATER"; i++) {
     await sleep(2000);
     sent = await patient(() => server.sendTransaction(ready));
   }
-  if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
-    throw new Error("The network did not take the transaction. Try again in a minute.");
-  }
+  const missed = "The network did not take it. Try again in a minute.";
+  if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") throw new Error(missed);
   const done = await patient(() => server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 700 }));
-  if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`Transaction ${sent.hash} failed.`);
+  if (done.status === rpc.Api.GetTransactionStatus.NOT_FOUND) throw new Error(missed);
+  if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`The network refused it. Its number is ${sent.hash}.`);
   return done;
 }
 
 /** Writes one small public note (at most 64 bytes) on an account. */
 export async function writeNote(key: Keypair, name: string, value: Uint8Array): Promise<string> {
   const account = await patient(() => server.getAccount(key.publicKey()));
-  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK })
+  const tx = new TransactionBuilder(account, { fee: TOP_FEE, networkPassphrase: NETWORK })
     .addOperation(Operation.manageData({ name, value })).setTimeout(60).build();
-  return (await deliver(tx, key)).txHash;
+  return (await sendAndWait(tx, key)).txHash;
 }
 
 /** Reads the note with this name from every account that has one. */
@@ -294,7 +297,7 @@ export interface HourStory {
 export async function houseStory(house: number, since: number, contract = CONTRACT): Promise<HourStory[]> {
   const { sequence, closeTime } = await patient(() => server.getLatestLedger());
   const { oldestLedger } = await patient(() => server.getHealth());
-  const age = Math.ceil((Number(closeTime) - since) / 5);
+  const age = Math.max(0, Math.ceil((Number(closeTime) - since) / 5));
   const topic = u32(house).toXDR("base64");
   const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [contract], topics: [["*", topic, "*"]] }];
   const hours = new Map<number, HourStory>();
