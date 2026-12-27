@@ -78,14 +78,15 @@ phones behave this well.
 
 | | Result |
 |---|---|
-| Hours with a cut, right to the minute | 67 of 67 |
-| Hours without a cut, where the faulty phone must change nothing | 55 of 55 |
-| The same hours if a single phone decided, tried with each room in turn | 450 of 610 |
-| Dark minutes that a flat price would have charged each room for | 868 |
+| Hours with a cut, right to the minute | 81 of 81 |
+| Hours without a cut, where the faulty phone must change nothing | 73 of 73 |
+| The same hours if a single phone decided, tried with each room in turn | 569 of 770 |
+| Dark minutes that a flat price would have charged each room for | 1045 |
 | Houses that stopped because of the network or our code | 0 |
 | Time to close and pay an hour | 3.9 s in the middle, 7.2 s at worst |
+| Network fee to close and pay an hour for five rooms, middle of 32 | 0.021 XLM |
 
-Every hour, right or wrong, is in [`data/random-hours.jsonl`](data/random-hours.jsonl) with its transaction. [The last one](https://stellar.expert/explorer/testnet/tx/b9180e724e5ed8782952282dac032ea5729bb271e515c46c6f2387a687f1368f).
+Every hour, right or wrong, is in [`data/random-hours.jsonl`](data/random-hours.jsonl) with its transaction. [The last one](https://stellar.expert/explorer/testnet/tx/35c953dcc4912fc9fc3b5fa9235decefb95feb321cc0420a12377baf3d3ac430).
 <!-- /results -->
 
 **Real chargers**
