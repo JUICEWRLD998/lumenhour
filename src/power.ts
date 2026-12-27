@@ -22,16 +22,32 @@ export async function watchPower(changed: (on: boolean) => void): Promise<Power 
   };
 }
 
-/** Keeps the screen on, and takes the lock again when the page comes back into view. */
+/** Calls back when the page comes into view or leaves it, and when the network comes or goes. */
+export function followPage(changed: () => void): () => void {
+  const events = [[window, "online"], [window, "offline"], [window, "pagehide"], [document, "visibilitychange"]] as const;
+  for (const [target, name] of events) target.addEventListener(name, changed);
+  return () => {
+    for (const [target, name] of events) target.removeEventListener(name, changed);
+  };
+}
+
+const RETAKE = 30_000;
+
+/** Keeps the screen on. The phone may drop this at any time, for example when its battery runs low, so it is taken again. */
 export function stayAwake(): () => void {
   let lock: WakeLockSentinel | null = null;
+  let done = false;
   const take = async () => {
-    if (document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible" || (lock && !lock.released)) return;
     lock = await navigator.wakeLock?.request("screen").catch(() => null) ?? null;
+    if (done) void lock?.release();
   };
   void take();
   document.addEventListener("visibilitychange", take);
+  const timer = setInterval(take, RETAKE);
   return () => {
+    done = true;
+    clearInterval(timer);
     document.removeEventListener("visibilitychange", take);
     void lock?.release();
   };
