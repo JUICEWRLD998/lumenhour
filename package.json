@@ -17,6 +17,7 @@
     "demo": "tsx scripts/demo.ts",
     "verify": "tsx scripts/verify.ts",
     "many": "tsx scripts/many.ts",
+    "apart": "tsx scripts/apart.ts",
     "table": "tsx scripts/table.ts",
     "collect": "tsx scripts/collect.ts",
     "deploy:contract": "tsx scripts/deploy.ts"

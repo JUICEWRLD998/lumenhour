@@ -38,7 +38,7 @@ export async function openTestHouse(rooms: number, more: Partial<Terms> = {}): P
 }
 
 /** Signs what each phone saw. A null phone stays silent. */
-export async function signAll(h: TestHouse, hour: number, said: (Seen | null)[]): Promise<Report[]> {
+export async function signAll(h: Pick<TestHouse, "id" | "phones">, hour: number, said: (Seen | null)[]): Promise<Report[]> {
   const all = await Promise.all(said.map((s, room) =>
     s && signReport(h.phones[room]!, { contract: CONTRACT, house: h.id, hour, room }, s)));
   return all.filter((r) => r !== null);
