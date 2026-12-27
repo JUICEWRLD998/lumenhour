@@ -28,8 +28,9 @@ const MAX_ROOMS: u32 = 40;
 /// Longest time a closed hour may wait for late phones, and longest house, in seconds and hours.
 const MAX_WAIT: u32 = 24 * 60 * 60;
 const MAX_HOURS: u32 = 24 * 366;
-/// How long entries stay readable, in ledgers of about five seconds. After that a record is
-/// archived, not lost: anyone can restore it. Whoever writes an entry pays for this time.
+/// How long entries stay readable, in ledgers of about five seconds. After that a house or an hour
+/// is archived, not lost: anyone can restore it. A report is deleted, but its event tells the same.
+/// Whoever writes an entry pays for this time.
 const DAY: u32 = 17_280;
 const REPORT_TTL: u32 = 7 * DAY;
 const RECORD_TTL: u32 = 45 * DAY;

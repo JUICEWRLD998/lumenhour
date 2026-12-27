@@ -126,6 +126,28 @@ fn one_phone_never_decides() {
     assert_eq!((hour.lit, hour.sure, hour.phones), (FULL, 0, 1));
 }
 
+/// A limit, not a wish: when the other phones are silent, two that agree are enough.
+#[test]
+fn two_phones_decide_when_the_others_are_silent() {
+    let t = Home::new(5, PRICE, 24, 0);
+    t.end_of(0);
+    let hour = t.c().close(&t.house, &vec![&t.env, t.say(0, 0, FULL, FULL), t.say(0, 1, FULL, FULL)]);
+    assert_eq!((hour.lit, hour.sure, hour.phones), (FULL, FULL, 2));
+}
+
+/// Without any report the last state is paid again. That is why the site always sets a waiting time.
+#[test]
+fn an_hour_without_any_phone_repeats_the_last_state() {
+    let t = Home::new(3, PRICE, 24, 3600);
+    t.end_of(0);
+    t.c().close(&t.house, &t.all(0, mask(|m| m >= 30)));
+    t.end_of(1);
+    refused!(t.c().try_close(&t.house, &Vec::new(&t.env)), Error::StillWaiting);
+    t.env.ledger().set_timestamp(START + 3 * 3600);
+    let hour = t.c().close(&t.house, &Vec::new(&t.env));
+    assert_eq!((hour.lit, hour.sure, hour.phones), (FULL, 0, 0));
+}
+
 #[test]
 fn two_against_two_changes_nothing() {
     let t = Home::new(4, PRICE, 24, 0);
