@@ -16,3 +16,5 @@ What broke, why, and the fix.
   [the open transaction](https://stellar.expert/explorer/testnet/tx/cd6bd1c3075ebb27366181de96efb2d6bb3dd931f41967e6ae928e8ccf8c32a1).
 - **27 Dec. The demo broke because Stellar's public server answered "preflight queue full; retry later".** Every call now waits and
   asks again when the server is busy.
+- **27 Dec. The try page was blank in new Chrome.** `scrollTo` now returns a promise there, our effect passed it on, and React calls
+  whatever an effect returns. Fix: return nothing. An error screen now replaces the page if anything else breaks.

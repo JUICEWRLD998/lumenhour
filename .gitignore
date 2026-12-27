@@ -10,3 +10,5 @@ private/
 *.log
 
 .vercel
+design/
+demo.log
