@@ -1,10 +1,10 @@
-import { CONTRACT, type HourStory, type House } from "./chain.ts";
+import { CONTRACT, type HourStory } from "./chain.ts";
 import { decide } from "./minutes.ts";
 import { checkReport } from "./phone.ts";
 
 /** Works every closed hour of a house out again from the phones' signed reports. Returns what is wrong. */
 export async function recompute(
-  id: number, house: Pick<House, "price" | "rooms">, hours: HourStory[], contract = CONTRACT,
+  id: number, house: { price: bigint; rooms: { phone: Uint8Array }[] }, hours: HourStory[], contract = CONTRACT,
 ): Promise<string[]> {
   const wrong: string[] = [];
   let state = false;

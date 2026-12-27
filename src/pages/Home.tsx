@@ -1,19 +1,10 @@
 import { useEffect, useState } from "react";
-import { txLink } from "../../lib/chain.ts";
-import { FULL, maskOf } from "../../lib/minutes.ts";
 import { day } from "../format.ts";
-import { HourLine } from "../HourLine.tsx";
+import { Sample } from "../Sample.tsx";
 import { myHouses, type MyHouse } from "../store.ts";
-import { Receipt } from "../ui.tsx";
 
 const filled = "button button--primary button--lg inline-flex no-underline";
 const plain = "button button--tertiary button--lg inline-flex no-underline";
-
-/** House 357584, closed on testnet by `npm run demo` on 27 December 2026. */
-const SAMPLE = {
-  lit: maskOf((m) => m < 20 || m >= 37),
-  tx: "3fce9380aa6c8545844b1d06e952c8aca41e4988af172494a127803ef9543ea2",
-};
 
 export function Home() {
   const [mine, setMine] = useState<MyHouse[]>([]);
@@ -32,17 +23,7 @@ export function Home() {
         </div>
       </section>
 
-      <figure className="m-0 grid gap-3 rounded-lg border border-rule bg-cotton p-5 sm:p-7">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-xl font-medium">43 of 60 minutes</span>
-          <span className="text-muted">17 minutes not paid</span>
-        </div>
-        <HourLine seen={FULL} lit={SAMPLE.lit} tall />
-        <figcaption className="flex flex-wrap justify-between gap-x-6 text-sm text-muted">
-          <span>A test hour with five simulated rooms. Each tick is one minute.</span>
-          <Receipt href={txLink(SAMPLE.tx)}>See it on Stellar</Receipt>
-        </figcaption>
-      </figure>
+      <Sample />
 
       {mine.length > 0 && (
         <section className="grid gap-3">

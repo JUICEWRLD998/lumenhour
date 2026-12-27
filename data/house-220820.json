@@ -1,0 +1,17 @@
+{
+ "contract": "CAH3TX4CV5X2ODU55PQG6UWRDF3ZPAKK425KYJLFQO6BKKHJSQXTXSM6",
+ "house": 220820,
+ "price": "1000",
+ "start": 1798403147,
+ "minute": 1,
+ "phones": [
+  "BM6hO9c6iexdeNPoaH5K2RbTqBTTmATY6b9s3T7Lcr4NT-fqHWOtz6b6_WvDAtMNedTPt_HnsLufHthw0NWweyY",
+  "BPE49oUrKNn0WNlIO4QsXor3uWPAvS1jFwwsX5tMK06IWm7dHnv7Tl7ReIXfza7wVywHPv9cRRjQ0JEdozHqsfA",
+  "BPE8lc0gA4hwDiM997fs6qDHcR8QliAfGIysdpl0rRWeg7oSSydxyWDQKlKxo8hY9TULhRbsn3TBplkGkDcTx68",
+  "BHmGi7JzZCni-TztcJqd2D_tmBoMtq1RSjuqWJjI9Zru6e79X11qc6xL7ZIFHemgawSe9zau3lZbwzJVV5Fy61A",
+  "BOf9UyoCyp9moA5A1aOd5Dp-qC7AKfZfFJ1XaUphU5ZRC5FZ1mFqCdSroPBGHPkgzkDpQObEeK7lmB10o5EimXU"
+ ],
+ "hours": [
+{"hour":0,"reports":[{"room":0,"seen":"1152921504606846975","lit":"1152921504606846975","sig":"XiS5hdt5U1D2-O2rwXPH3w-qFtmcapG763WHGGwklrhSZEhJ7MyReGcl3U3cSTN4REwF6JvBafqO0pnSIdguWA"}],"closed":{"lit":"0","sure":"0","phones":1,"paid":"0","tx":"a76f02789b54ba3e48ae1eebf6a956e24abc7682411dc25b865ea108d97ddeeb","at":"2026-12-27T20:27:00Z"}}
+ ]
+}

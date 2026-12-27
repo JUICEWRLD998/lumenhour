@@ -10,6 +10,7 @@ import { newPhoneKey, publicKey, signReport } from "../../lib/phone.ts";
 import { coins, minutes, sayError } from "../format.ts";
 import { HourLine } from "../HourLine.tsx";
 import { stayAwake, watchPower, type Power } from "../power.ts";
+import { Sample } from "../Sample.tsx";
 import { Figure, Problem, Receipt } from "../ui.tsx";
 
 const ROOMS = 5;
@@ -117,7 +118,13 @@ export function Try() {
               : charger ? "This device is on its charger. When the hour runs, pull the plug and watch your room."
               : "Plug in this device’s charger first, so that you can pull it out."}
           </p>
-          {phase.name === "failed" && <Problem>{phase.why}</Problem>}
+          {phase.name === "failed" && (
+            <>
+              <Problem>{phase.why}</Problem>
+              <p>Until it works again, this is an hour that was paid earlier:</p>
+              <Sample />
+            </>
+          )}
           <Button size="lg" onPress={run} isPending={phase.name === "opening"} isDisabled={charger === undefined}>
             {phase.name === "opening" ? phase.step : phase.name === "failed" ? "Try again" : "Start the hour"}
           </Button>

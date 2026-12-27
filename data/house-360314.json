@@ -1,0 +1,17 @@
+{
+ "contract": "CAH3TX4CV5X2ODU55PQG6UWRDF3ZPAKK425KYJLFQO6BKKHJSQXTXSM6",
+ "house": 360314,
+ "price": "1000",
+ "start": 1798403147,
+ "minute": 1,
+ "phones": [
+  "BM0M2KcfipHt6htsnzTcCRK_MKMQ7s3cfCDb2WsvYN2D10AwhD8GZXL0sh3ehv-DjwGIiAX_w8dQ9IhYJ24k-O0",
+  "BB9fpmkMmyDDs3iN-p9t5cM65MTX-FgnivMKEcPwYo8bF24_BUxMJDS_Nt04NdaBEXLh1W7p0o-livIP7EOPX_o",
+  "BMzEXUQguyrprxnt1ieMSbzdoIxGrJs2kagWWWXE6kgCoQbrx9w4Spod-TOpoe4DFfZuYgLImMVrbamvRoHPqKM",
+  "BEyC1U01BhfLj2pFnvo7kGelAaSGc1rP0rF2l1MQw75UDrj3QEgX5ilqx69k-GFLSbsSZedgrBedP_t43r8tK40",
+  "BAR-lmIWtrm9on2Z5NFWR7rNr7iealw7LXkHA0D2CahRNhPavmOmqgu7J7F8I6-CJRbyCrBPDON7RyBCuKBTfCs"
+ ],
+ "hours": [
+{"hour":0,"reports":[{"room":0,"seen":"1152921504606846975","lit":"1152921504606814208","sig":"ckxWdTZ8GKs-ER0dwP8Nps6weGYhHqpGJn9vOelkPRA8TiPAS9Uq97LVsTLtlW5LirVKxKmmyguljTteNygAbA"},{"room":1,"seen":"63","lit":"0","sig":"L71sIZpZROWtaLyGAX_73mQKlI4TWlL_5yKx1lvArSJzXYVipQEVEly5CBsnWmqe9K0Ktoft51Wb31msklfOBQ"},{"room":2,"seen":"1152921504606846975","lit":"1152921504606814208","sig":"2NihKa-NNSz8wXgPdQ_9d6U2dyJc3ff8PdmSseJz3sARlQtb516-R2FhmTjZ-H51fU_exSzlrAXpAvB3b3ZDZw"},{"room":4,"seen":"1152921504606846975","lit":"1152921504606814208","sig":"sfuzNO1-3tFydKTmyjSO9WaT66BvUl74xLoDgcmjh8N84DDwz4bZ8IwuLc8Lu4ItrHcWf3Y80M4Ox_r7a-4lnA"}],"closed":{"lit":"1152921504606814208","sure":"1152921504606846975","phones":4,"paid":"225000","tx":"6709a313d2c8dfa5b37d18f3126e3e2d83ce85ba91f19c2e0280933ee0c2e47d","at":"2026-12-27T20:27:00Z"}}
+ ]
+}

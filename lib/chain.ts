@@ -30,7 +30,8 @@ async function patient<T>(ask: () => Promise<T>): Promise<T> {
     } catch (e) {
       const { code, message = "" } = e as { code?: number | string; message?: string };
       const busy = code === -32004 || /fetch failed|failed to fetch|network|timeout|429|50[234]/i.test(message);
-      if (!busy || attempt === 6) throw e instanceof Error ? e : new Error(message || String(e));
+      if (busy && attempt === 6) throw new Error("Stellar’s test network does not answer right now");
+      if (!busy) throw e instanceof Error ? e : new Error(message || String(e));
       await sleep(400 * 2 ** attempt * (0.5 + Math.random()));
     }
   }
@@ -79,7 +80,7 @@ export async function newAccount(): Promise<Keypair> {
   for (let attempt = 1; ; attempt++) {
     const answer = await fetch(`https://friendbot.stellar.org/?addr=${key.publicKey()}`).catch(() => null);
     if (answer?.ok) return key;
-    if (attempt === 4) throw new Error("Stellar's test money service did not answer. Try again in a minute.");
+    if (attempt === 4) throw new Error("Stellar’s test money service did not answer. Try again in a minute.");
     await sleep(1500 * attempt);
   }
 }

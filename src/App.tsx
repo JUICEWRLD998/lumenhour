@@ -30,7 +30,7 @@ export function App() {
         {place === "try" ? <Try />
           : place === "phone" ? <Phone />
           : place === "new" ? <NewHouse />
-          : place === "house" && /^\d+$/.test(id) ? <HousePage key={id} id={Number(id)} />
+          : place === "house" && /^\d{1,9}$/.test(id) ? <HousePage key={id} id={Number(id)} />
           : <Home />}
       </main>
       <footer className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-rule py-6 text-sm text-muted">
