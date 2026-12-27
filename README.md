@@ -47,7 +47,7 @@ Every hour, right or wrong, is in [`data/random-hours.jsonl`](data/random-hours.
 | Contract | Works on testnet, address in [`deployment.json`](deployment.json) |
 | Site | Live at [lumenhour.vercel.app](https://lumenhour.vercel.app): one-minute try, phone meter, new house, house history |
 | Real charger | Pulled out of a Windows laptop in Chrome on 27 December. The contract accepted 16 dark seconds |
-| Android phones | Not tested yet |
+| Android phone | Charger pulled out of a Samsung A16 in Chrome on 27 December. [The contract recorded 21 dark seconds](https://stellar.expert/explorer/testnet/tx/9da0f5d16e7834189730ea6430824a66583d77658366c8703bc65942185bf480) from it, and the house stayed lit, because one phone never decides |
 | Real homes | None yet |
 
 ## Run it

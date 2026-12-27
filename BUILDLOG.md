@@ -18,3 +18,5 @@ What broke, why, and the fix.
   asks again when the server is busy.
 - **27 Dec. The try page was blank in new Chrome.** `scrollTo` now returns a promise there, our effect passed it on, and React calls
   whatever an effect returns. Fix: return nothing. An error screen now replaces the page if anything else breaks.
+- **27 Dec. A tester pressed the wrong thing.** The try page put "Cut the light" in front and mentioned the real charger beside it, so the
+  first phone test never pulled the plug. The page now asks for the real charger, counts each room, and says at the end if it was out.
