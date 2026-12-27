@@ -61,7 +61,8 @@ async function live(i: number) {
     if (ok) right++;
     appendFileSync("data/random-hours.jsonl", JSON.stringify({
       at: new Date().toISOString(), house: h.id, hour, kind: quiet ? "quiet" : "cut", ok,
-      truth: count(truth), found: count(found.lit), ms: closed.ms, tx: closed.hash,
+      truth: count(truth), found: count(found.lit), truthMask: truth.toString(16), foundMask: found.lit.toString(16),
+      ms: closed.ms, fee: closed.fee, tx: closed.hash,
     }) + "\n");
   }
 }
