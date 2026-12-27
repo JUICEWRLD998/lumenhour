@@ -1,14 +1,10 @@
-import { useEffect, useState } from "react";
-import { day } from "../format.ts";
 import { Sample } from "../Sample.tsx";
-import { myHouses, type MyHouse } from "../store.ts";
+import { MyPlans } from "./New.tsx";
 
 const filled = "button button--primary button--lg inline-flex no-underline";
 const plain = "button button--tertiary button--lg inline-flex no-underline";
 
 export function Home() {
-  const [mine, setMine] = useState<MyHouse[]>([]);
-  useEffect(() => void myHouses().then(setMine, () => undefined), []);
   return (
     <div className="grid gap-14">
       <section className="grid gap-6">
@@ -25,21 +21,7 @@ export function Home() {
 
       <Sample />
 
-      {mine.length > 0 && (
-        <section className="grid gap-3">
-          <h2>Houses you opened</h2>
-          <ul className="m-0 list-none border-t border-rule p-0">
-            {mine.map((h) => (
-              <li key={h.id} className="border-b border-rule">
-                <a className="flex justify-between py-4 no-underline hover:bg-cotton" href={`#/house/${h.id}`}>
-                  <span className="font-medium">House {h.id}</span>
-                  <span className="text-muted">{day(h.opened)}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <MyPlans />
 
       <section className="grid gap-8 sm:grid-cols-[1fr_2fr]">
         <h2>How a house works</h2>
@@ -48,12 +30,12 @@ export function Home() {
             The phone opens one page and shows a room code. When the light goes, the charger stops, and the phone
             knows the minute.
           </Step>
-          <Step name="One person opens the house">
-            They paste the room codes, agree the price of an hour with the seller, and put the money in. From then on
-            nobody can take it, not even us.
+          <Step name="Every room agrees on its own phone">
+            The seller pastes the room codes, sets the price of an hour, and sends one link to all. When the last room
+            has agreed, each room’s money moves into the contract. From then on nobody can take it, not even us.
           </Step>
           <Step name="Every hour pays for itself">
-            The phones sign what they saw. The seller gets the minutes with light. After the last hour, what is left
+            The phones report what they saw. The seller gets the minutes with light. After the last hour, what is left
             goes back by itself.
           </Step>
         </ol>
