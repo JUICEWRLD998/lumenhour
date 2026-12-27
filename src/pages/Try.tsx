@@ -128,6 +128,12 @@ export function Try() {
           <Button size="lg" onPress={run} isPending={phase.name === "opening"} isDisabled={charger === undefined}>
             {phase.name === "opening" ? phase.step : phase.name === "failed" ? "Try again" : "Start the hour"}
           </Button>
+          {phase.name === "ready" && (
+            <>
+              <h2 className="mt-8">What you will get</h2>
+              <Sample />
+            </>
+          )}
         </div>
       )}
 

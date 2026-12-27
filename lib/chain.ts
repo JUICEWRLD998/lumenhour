@@ -271,3 +271,11 @@ export async function houseStory(house: number, since: number, contract = CONTRA
   }
   return [...hours.values()].sort((a, b) => a.hour - b.hour);
 }
+
+/** The seller ends the house with the hour that is running. */
+export const stopHouse = (seller: Keypair, house: number, contract = CONTRACT) =>
+  send<void>(seller, "stop", [u32(house)], [], contract);
+
+/** A room leaves with the hour that is running, and gets its unspent money back after it. */
+export const leaveHouse = (payer: Keypair, house: number, room: number, contract = CONTRACT) =>
+  send<void>(payer, "leave", [u32(house), u32(room)], [], contract);

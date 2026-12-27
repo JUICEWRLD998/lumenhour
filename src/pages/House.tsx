@@ -1,13 +1,20 @@
 import { Skeleton } from "@heroui/react";
-import { useEffect, useState } from "react";
-import { houseStory, readHour, readHouse, txLink, type Hour, type House } from "../../lib/chain.ts";
+import { Keypair } from "@stellar/stellar-sdk";
+import { useCallback, useEffect, useState } from "react";
+import {
+  houseStory, leaveHouse, readHour, readHouse, stopHouse, txLink, type Hour, type House,
+} from "../../lib/chain.ts";
 import { FULL, count } from "../../lib/minutes.ts";
+import { Ask } from "../Ask.tsx";
 import { clock, coins, day, sayError } from "../format.ts";
 import { HourLine } from "../HourLine.tsx";
+import { myHouses, type MyHouse } from "../store.ts";
 import { Figure, Problem, Receipt } from "../ui.tsx";
 
 type Row = Hour & { hour: number; tx?: string; rooms?: number[] };
 const SHOWN = 72;
+/** The contract's mark for a room that has not left. */
+const STAYS = 0xffffffff;
 
 async function fetchHouse(id: number): Promise<{ house: House; rows: Row[] }> {
   const house = await readHouse(id);
@@ -26,17 +33,19 @@ async function fetchHouse(id: number): Promise<{ house: House; rows: Row[] }> {
 export function HousePage({ id }: { id: number }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof fetchHouse>> | null>(null);
   const [problem, setProblem] = useState("");
+  /** Set when this browser opened the house, and so holds its test accounts. */
+  const [mine, setMine] = useState<MyHouse | undefined>();
 
+  const refresh = useCallback(() => fetchHouse(id).then(
+    (d) => { setData(d); setProblem(""); },
+    (e) => setProblem(sayError(e)),
+  ), [id]);
   useEffect(() => {
-    let gone = false;
-    const refresh = () => fetchHouse(id).then(
-      (d) => { if (!gone) { setData(d); setProblem(""); } },
-      (e) => { if (!gone) setProblem(sayError(e)); },
-    );
     void refresh();
+    void myHouses().then((all) => setMine(all.find((h) => h.id === id)), () => undefined);
     const timer = setInterval(refresh, 30_000);
-    return () => { gone = true; clearInterval(timer); };
-  }, [id]);
+    return () => clearInterval(timer);
+  }, [id, refresh]);
 
   if (!data) {
     return (
@@ -59,12 +68,20 @@ export function HousePage({ id }: { id: number }) {
   const paid = rows.reduce((n, r) => n + r.paid, 0n);
   const left = house.rooms.reduce((n, r) => n + r.left, 0n);
   const over = house.next >= house.hours;
+  const owner = over ? undefined : mine;
   const nextEnd = start + (house.next + 1) * hourLength;
 
   return (
     <div className="grid gap-10">
       <header className="grid gap-2">
-        <h1>House {id}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1>House {id}</h1>
+          {owner && (
+            <Ask label="End the house" title={`End house ${id}?`}
+              text="The hour that is running is still paid by the minute. After it closes, every room gets its unspent money back. This cannot be undone."
+              act={() => stopHouse(Keypair.fromSecret(owner.seller), id).then(refresh)} />
+          )}
+        </div>
         <p className="text-muted">
           {house.rooms.length} rooms, {coins(house.price * 60n)} for an hour of light in each.{" "}
           {over ? "This house is finished." : `${house.next} of ${house.hours} hours are closed.`}
@@ -85,7 +102,8 @@ export function HousePage({ id }: { id: number }) {
         <h2>Hours</h2>
         {rows.length === 0 ? (
           <p className="text-muted">
-            No hour is closed yet. The first one ends at {clock(nextEnd)}, and closes when every phone has reported.
+            {over ? "This house ended before its first hour. All the money went back."
+              : `No hour is closed yet. The first one ends at ${clock(nextEnd)}, and closes when every phone has reported.`}
           </p>
         ) : (
           <ul className="m-0 list-none border-t border-rule p-0">
@@ -115,14 +133,24 @@ export function HousePage({ id }: { id: number }) {
               <th className="py-2 font-normal">Room</th>
               <th className="py-2 font-normal">Last closed hour</th>
               <th className="py-2 text-right font-normal">Money left</th>
+              {owner && <th className="py-2"><span className="visually-hidden">Leave</span></th>}
             </tr>
           </thead>
           <tbody>
             {house.rooms.map((room, i) => (
               <tr key={i} className="border-b border-rule">
                 <td className="py-3">{i + 1}</td>
-                <td className="py-3">{rows[0]?.rooms ? (rows[0].rooms.includes(i) ? "Phone reported" : "Phone was silent") : "Nothing yet"}</td>
+                <td className="py-3">{room.until !== STAYS ? "Has left" : rows[0]?.rooms ? (rows[0].rooms.includes(i) ? "Phone reported" : "Phone was silent") : "Nothing yet"}</td>
                 <td className="py-3 text-right">{coins(room.left)}</td>
+                {owner && (
+                  <td className="py-1 pl-3 text-right">
+                    {room.until === STAYS && (
+                      <Ask label="Take out" title={`Take room ${i + 1} out?`}
+                        text="It still pays for the hour that is running. After that hour closes, its unspent money goes back. This cannot be undone."
+                        act={() => leaveHouse(Keypair.fromSecret(owner.payer), id, i).then(refresh)} />
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

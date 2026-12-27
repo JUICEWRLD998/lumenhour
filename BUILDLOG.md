@@ -20,3 +20,8 @@ What broke, why, and the fix.
   whatever an effect returns. Fix: return nothing. An error screen now replaces the page if anything else breaks.
 - **27 Dec. A tester pressed the wrong thing.** The try page put "Cut the light" in front and mentioned the real charger beside it, so the
   first phone test never pulled the plug. The page now asks for the real charger, counts each room, and says at the end if it was out.
+- **27 Dec. Our tests missed 2 of 21 planted bugs.** One let a room that had left keep paying while its refund could not be delivered. The
+  other left the room number out of the signed message. The contract was right in both places, but no test would have noticed a change.
+  Three new tests cover them, and the second run caught 21 of 21.
+- **27 Dec. A planted bug leaked into a normal test run.** The bug check shared its build folder with the real contract, so `cargo test` ran a
+  binary with a bug in it and failed. The source was never changed. The bug check now builds in its own folder.

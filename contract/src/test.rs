@@ -267,6 +267,49 @@ fn a_room_that_leaves_pays_for_the_running_hour_only() {
 }
 
 #[test]
+fn a_room_that_left_is_not_charged_while_its_refund_waits() {
+    let t = Home::new(4, PRICE, 24, 0);
+    let bank = StellarAssetClient::new(&t.env, &t.token);
+    bank.set_authorized(&t.payers[0], &false);
+    t.c().leave(&t.house, &0);
+    t.end_of(0);
+    t.c().close(&t.house, &t.all(0, FULL));
+    let kept = EACH - 60 * PRICE;
+    assert_eq!(t.c().house(&t.house).rooms.get(0).unwrap().left, kept, "the refund could not be delivered");
+    t.end_of(1);
+    let said = vec![&t.env, t.say(1, 1, FULL, FULL), t.say(1, 2, FULL, FULL), t.say(1, 3, FULL, FULL)];
+    assert_eq!(t.c().close(&t.house, &said).paid, 3 * 60 * PRICE);
+    bank.set_authorized(&t.payers[0], &true);
+    t.c().deliver(&t.house);
+    assert_eq!(t.balance(&t.payers[0]), kept);
+    t.money_is_all_there();
+}
+
+#[test]
+fn nobody_waits_for_a_room_that_left() {
+    let t = Home::new(4, 0, 24, 600);
+    t.c().leave(&t.house, &3);
+    t.end_of(0);
+    t.c().close(&t.house, &t.all(0, FULL));
+    t.end_of(1);
+    let said = vec![&t.env, t.say(1, 0, FULL, 0), t.say(1, 1, FULL, 0), t.say(1, 2, FULL, 0)];
+    assert_eq!(t.c().close(&t.house, &said).phones, 3);
+}
+
+#[test]
+fn a_phone_signs_for_one_room_hour_house_and_mask() {
+    let t = Home::new(3, PRICE, 24, 0);
+    let c = t.c();
+    let words = c.message(&1, &2, &3, &4, &4);
+    for other in [
+        c.message(&9, &2, &3, &4, &4), c.message(&1, &9, &3, &4, &4), c.message(&1, &2, &9, &4, &4),
+        c.message(&1, &2, &3, &6, &4), c.message(&1, &2, &3, &4, &0),
+    ] {
+        assert_ne!(words, other);
+    }
+}
+
+#[test]
 fn leaving_before_the_start_costs_nothing() {
     let t = Home::new(4, PRICE, 24, 0);
     t.env.ledger().set_timestamp(START - 1);

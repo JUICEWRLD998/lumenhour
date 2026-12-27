@@ -4,7 +4,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { txLink } from "../lib/chain.ts";
-import { collect } from "../lib/archive.ts";
+import { collect, readArchive } from "../lib/archive.ts";
 import { FULL, MINUTES, bit, count, decide, type Decided } from "../lib/minutes.ts";
 import { recompute } from "../lib/verify.ts";
 
@@ -41,13 +41,32 @@ for (const { house, place } of homes) {
   rows.push(`| [${house}](https://lumenhour.vercel.app/#/house/${house}), ${place} | ${counted.length} | ${flat} | ${lit} | ${flat - lit} | ${ended} | ${alone} | ${a.hours.length - counted.length} |`);
 }
 
-interface Run { kind: "quiet" | "cut" | "stopped"; ok: boolean; ms: number; tx: string }
+interface Run { kind: "quiet" | "cut" | "stopped"; ok: boolean; house: number; truth: number; ms: number; tx: string }
 const log = "data/random-hours.jsonl";
 const runs: Run[] = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
 const of = (kind: Run["kind"]) => runs.filter((r) => r.kind === kind);
 const score = (list: Run[]) => `${list.filter((r) => r.ok).length} of ${list.length}`;
 const times = runs.filter((r) => r.ms).map((r) => r.ms).sort((x, y) => x - y);
 const last = runs.findLast((r) => r.tx);
+
+// The plain alternatives on the same hours: a flat price, and believing one phone, tried with every room in turn.
+const flatOver = runs.reduce((n, r) => n + (r.tx ? MINUTES - r.truth : 0), 0);
+let trusted = 0;
+let fooled = 0;
+for (const id of new Set(runs.filter((r) => r.tx).map((r) => r.house))) {
+  const a = readArchive(id);
+  if (!a) throw new Error(`House ${id} is not in data/. Run: npm run collect ${id}`);
+  a.rooms.forEach((_, room) => {
+    let state = false;
+    for (const h of a.hours) {
+      const said = h.reports.find((r) => r.room === room);
+      const own: Decided = said ? decide(state, [said, said]) : { lit: state ? FULL : 0n, sure: 0n, state };
+      state = own.state;
+      trusted++;
+      if (own.lit !== h.closed!.lit) fooled++;
+    }
+  });
+}
 
 const text = [
   START,
@@ -65,6 +84,8 @@ const text = [
   "|---|---|",
   `| Hours with a cut | ${score(of("cut"))} |`,
   `| Quiet hours, where the light stays on and the faulty phone must change nothing | ${score(of("quiet"))} |`,
+  `| The same hours if one phone were believed, tried with each room in turn | ${trusted - fooled} of ${trusted} |`,
+  `| Dark minutes a flat price would have charged each room for in these hours | ${flatOver} |`,
   `| Houses that stopped because of the network or our code | ${of("stopped").length} |`,
   `| Time to close and pay an hour | ${times.length ? `${(times[times.length >> 1]! / 1000).toFixed(1)} s in the middle, ${(times.at(-1)! / 1000).toFixed(1)} s at worst` : "no runs yet"} |`,
   "",

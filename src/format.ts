@@ -1,9 +1,9 @@
 import { UNITS } from "../lib/chain.ts";
 
-/** Money with at most two decimals, or more for very small amounts. The test token is testnet XLM. */
+/** Money with at most two decimals, or up to four below 1. The test token is testnet XLM. */
 export function coins(amount: bigint): string {
   const n = Number(amount) / Number(UNITS);
-  return `${n.toLocaleString("en", { maximumFractionDigits: n !== 0 && Math.abs(n) < 0.1 ? 4 : 2 })} XLM`;
+  return `${n.toLocaleString("en", { maximumFractionDigits: n !== 0 && Math.abs(n) < 1 ? 4 : 2 })} XLM`;
 }
 
 export const minutes = (n: number) => `${n} ${n === 1 ? "minute" : "minutes"}`;
