@@ -25,3 +25,16 @@ What broke, why, and the fix.
   Three new tests cover them, and the second run caught 21 of 21.
 - **27 Dec. A planted bug leaked into a normal test run.** The bug check shared its build folder with the real contract, so `cargo test` ran a
   binary with a bug in it and failed. The source was never changed. The bug check now builds in its own folder.
+- **27 Dec. One browser held everybody's money.** The site made the seller's and the payer's account in the same browser, so in truth one person
+  controlled the whole house. Now each room has its own account, the seller shares one link, and every room agrees on its own phone.
+  `npm run apart` checks it with four accounts that never share a key.
+- **27 Dec. The new link could take a room's money.** A review of our own code made a link with one-second minutes and the seller's phones
+  in the rooms' places. Three hours closed at once and the seller got everything
+  ([transaction](https://stellar.expert/explorer/testnet/tx/fdd68c8e9a7e9977caefeeb4d462eb21377bfe843ae1ba893e164338484fd87b)). The contract did what
+  all of them had signed. Fix: the phone refuses to agree when the link lists another phone for its room, short minutes or another waiting time.
+- **27 Dec. We promised 40 rooms, and 23 did not fit.** Each signature repeats the whole room list, so the transaction grows with the square of the
+  number of rooms. [22 rooms](https://stellar.expert/explorer/testnet/tx/997e2e2e98ab9fe6947fda2bf396b1df44797be1be92ccd032f294431fbefc11) worked, so 22 is the limit.
+- **27 Dec. A stranger could lead a phone away.** Anyone may list any phone in a house of their own, and the contract then named that house when
+  the phone asked where it belongs. Now the phone joins only a house in which its own account pays.
+- **27 Dec. The meter lost minutes when things went wrong together.** 25 of 30 new tests failed on the old meter: slowed timers, a clock that was set by
+  hand, one refused report that blocked all later ones, and several hours due at once after a long time without internet. All 30 pass now.
