@@ -1,5 +1,5 @@
 import {
-  Account, Address, Asset, BASE_FEE, Keypair, Networks, Operation, StrKey, TransactionBuilder, authorizeEntry,
+  Account, Address, Asset, BASE_FEE, Keypair, Networks, Operation, StrKey, Transaction, TransactionBuilder, authorizeEntry,
   inspectAuthEntry, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import deployment from "../deployment.json" with { type: "json" };
@@ -123,7 +123,17 @@ export async function submit<T>(
     ({ tx, sim } = await prepare(auth));
   }
 
-  const ready = rpc.assembleTransaction(tx, sim).build();
+  const done = await deliver(rpc.assembleTransaction(tx, sim).build(), payer);
+  return {
+    hash: done.txHash,
+    value: (done.returnValue ? scValToNative(done.returnValue) : undefined) as T,
+    fee: Number(done.resultXdr.feeCharged),
+    ms: Date.now() - began,
+  };
+}
+
+/** Signs a finished transaction, sends it, and waits until it is in a ledger. */
+async function deliver(ready: Transaction, payer: Keypair): Promise<rpc.Api.GetSuccessfulTransactionResponse> {
   ready.sign(payer);
   let sent = await patient(() => server.sendTransaction(ready));
   for (let i = 0; i < 5 && sent.status === "TRY_AGAIN_LATER"; i++) {
@@ -135,13 +145,36 @@ export async function submit<T>(
   }
   const done = await patient(() => server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 700 }));
   if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`Transaction ${sent.hash} failed.`);
-  return {
-    hash: sent.hash,
-    value: (done.returnValue ? scValToNative(done.returnValue) : undefined) as T,
-    fee: Number(done.resultXdr.feeCharged),
-    ms: Date.now() - began,
-  };
+  return done;
 }
+
+/** Writes one small public note (at most 64 bytes) on an account. */
+export async function writeNote(key: Keypair, name: string, value: Uint8Array): Promise<string> {
+  const account = await patient(() => server.getAccount(key.publicKey()));
+  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK })
+    .addOperation(Operation.manageData({ name, value })).setTimeout(60).build();
+  return (await deliver(tx, key)).txHash;
+}
+
+/** Reads the note with this name from every account that has one. */
+export async function readNotes(accounts: string[], name: string): Promise<Map<string, Uint8Array>> {
+  const keys = accounts.map((a) => xdr.LedgerKey.data(new xdr.LedgerKeyData({
+    accountId: Keypair.fromPublicKey(a).xdrAccountId(), dataName: name,
+  })));
+  const { entries } = await patient(() => server.getLedgerEntries(...keys));
+  const found = new Map<string, Uint8Array>();
+  for (const { val } of entries) {
+    if (val.type === "data") found.set(StrKey.encodeEd25519PublicKey(val.data.accountId.ed25519.value), new Uint8Array(val.data.dataValue.value));
+  }
+  return found;
+}
+
+/** Test money an account holds, in units of 0.0000001 XLM. */
+export async function balanceOf(account: string): Promise<bigint> {
+  return BigInt((await patient(() => server.getAccountEntry(account))).balance);
+}
+
+export const latestLedger = async () => (await patient(() => server.getLatestLedger())).sequence;
 
 /** Calls the contract. `payer` sends the transaction, `others` only sign their part of it. */
 const send = <T>(payer: Keypair, method: string, args: xdr.ScVal[], others: Keypair[], contract: string) =>
@@ -215,14 +248,26 @@ export interface Hour {
 export async function openHouse(
   seller: Keypair, t: Terms, rooms: NewRoom[], payers: Keypair[], contract = CONTRACT,
 ): Promise<Sent<number>> {
-  const house = 100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000);
-  const list = rooms.map((r) => struct({ payer: address(r.payer), phone: bytes(r.phone), amount: i128(r.amount) }));
-  const sent = await send<void>(seller, "open", [
-    u32(house), address(seller.publicKey()), address(t.token), i128(t.price), u32(t.minute), u64(t.start), u32(t.hours),
-    u32(t.wait), xdr.ScVal.scvVec(list),
-  ], payers, contract);
+  const house = freeNumber();
+  const sent = await send<void>(seller, "open", openArgs(house, seller.publicKey(), t, rooms), payers, contract);
   return { ...sent, value: house };
 }
+
+/** A house number that is almost surely free. The contract refuses a taken one. */
+export const freeNumber = () => 100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000);
+
+/** The arguments of `open`, in the contract's order. Everyone who takes part signs exactly these. */
+export function openArgs(house: number, seller: string, t: Terms, rooms: NewRoom[]): xdr.ScVal[] {
+  const list = rooms.map((r) => struct({ payer: address(r.payer), phone: bytes(r.phone), amount: i128(r.amount) }));
+  return [
+    u32(house), address(seller), address(t.token), i128(t.price), u32(t.minute), u64(t.start), u32(t.hours),
+    u32(t.wait), xdr.ScVal.scvVec(list),
+  ];
+}
+
+/** Opens a house with signatures that were collected earlier. Anyone may send it. */
+export const openSigned = (sender: Keypair, args: xdr.ScVal[], auth: xdr.SorobanAuthorizationEntry[], contract = CONTRACT) =>
+  submit<void>(sender, () => Operation.invokeContractFunction({ contract, function: "open", args, auth }));
 
 export const sendReport = (payer: Keypair, house: number, hour: number, r: Report, contract = CONTRACT) =>
   send<boolean>(payer, "report", [u32(house), u32(hour), reportVal(r)], [], contract);
