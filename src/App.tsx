@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Home } from "./pages/Home.tsx";
 import { HousePage } from "./pages/House.tsx";
+import { Join } from "./pages/Join.tsx";
 import { NewHouse } from "./pages/New.tsx";
 import { Phone } from "./pages/Phone.tsx";
 import { Try } from "./pages/Try.tsx";
@@ -30,6 +31,7 @@ export function App() {
         {place === "try" ? <Try />
           : place === "phone" ? <Phone />
           : place === "new" ? <NewHouse />
+          : place === "join" ? <Join key={id} link={id} />
           : place === "house" && /^\d{1,9}$/.test(id) ? <HousePage key={id} id={Number(id)} />
           : <Home />}
       </main>

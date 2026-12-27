@@ -22,11 +22,5 @@ async function run<T>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBR
 export const load = <T>(key: string) => run<T | undefined>("readonly", (s) => s.get(key));
 export const save = (key: string, value: unknown) => run("readwrite", (s) => s.put(value, key));
 
-/** Houses opened in this browser, with the test accounts that opened them. */
-export interface MyHouse {
-  id: number;
-  seller: string;
-  payer: string;
-  opened: number;
-}
-export const myHouses = async () => (await load<MyHouse[]>("houses")) ?? [];
+/** Links of the plans this browser made as a seller, the newest first. */
+export const myPlans = async () => (await load<string[]>("plans")) ?? [];
