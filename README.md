@@ -26,8 +26,10 @@ There is no admin, no upgrade and no fee. Unspent money goes back by itself afte
 | Part | State |
 |---|---|
 | Contract | Works on testnet, address in [`deployment.json`](deployment.json) |
-| Charger test page | Works in Chrome and Edge, which report the charger. Safari and Firefox do not |
-| Product screens | Not built yet |
+| Site | Live at [lumenhour.vercel.app](https://lumenhour.vercel.app): one-minute try, phone meter, new house, house history |
+| Real charger | Pulled out of a Windows laptop in Chrome on 27 December. The contract accepted 16 dark seconds |
+| Android phones | Not tested yet |
+| Real homes | None yet |
 
 ## Run it
 
@@ -53,6 +55,9 @@ stellar contract build
 
 - If most phones in a house lie together, the contract believes them.
 - A phone shows whether its socket has power, not how strong the power is.
+- Chrome and Edge tell a page about the charger. iPhones, Safari and Firefox do not, so they cannot be meters.
+- The meter page must stay open.
+- On the site one browser holds both test accounts, the seller’s and the payer’s. The contract itself lets each sign alone.
 - A phone on a power bank or an inverter still looks lit.
 
 MIT licence.
