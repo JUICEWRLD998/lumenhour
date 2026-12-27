@@ -28,10 +28,15 @@ const plan = decodePlan(link)!;
 console.log(`House ${plan.house}. The plan is a link of ${link.length} letters.\n`);
 check("The link says the same as the plan", encodePlan(plan) === link && plan.seller === made.seller);
 
-await Promise.all([seller!, ...payers.slice(0, 2)].map((k) => agree(k, plan)));
+const own = (i: number) => plan.rooms[i]!.phone;
+check("A room does not agree when the plan lists another phone for it",
+  await refused(agree(payers[0]!, plan, own(1), true), /another phone/));
+check("A room does not agree to minutes that last a second, except in a test like this",
+  await refused(agree(payers[0]!, plan, own(0)), /real hours/));
+await Promise.all([agree(seller!, plan, null, true), agree(payers[0]!, plan, own(0), true), agree(payers[1]!, plan, own(1), true)]);
 const early = await agreed(plan);
 check(`3 of 4 agreed, and the house cannot open yet`, early.size === 3 && await refused(openPlan(stranger!, plan, early), /Not everybody/));
-await agree(payers[2]!, plan);
+await agree(payers[2]!, plan, own(2), true);
 const all = await agreed(plan);
 check("Everybody agreed, each with its own account", signers(plan).every((s) => all.has(s)));
 

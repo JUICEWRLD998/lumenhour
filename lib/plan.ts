@@ -32,12 +32,29 @@ export const shareOf = (p: Pick<Plan, "price" | "hours">) => p.price * 60n * Big
 /** Everyone who has to sign, the seller first. */
 export const signers = (p: Plan) => [p.seller, ...p.rooms.map((r) => r.payer)];
 
+/** Seconds an hour waits for a silent phone: long enough for a network that went down with the power. */
+export const WAIT = 6 * 3600;
+/** Every signature repeats the whole room list, so 23 rooms no longer fit in one Stellar transaction. */
+export const MOST_ROOMS = 22;
+const MOST_HOURS = 24 * 366;
 const LEDGER_SECONDS = 5;
 
 export async function makePlan(p: Omit<Plan, "house" | "until">): Promise<Plan> {
   const ahead = Math.max(0, p.start - await networkTime()) / LEDGER_SECONDS;
-  // Ledgers may close a little faster than every five seconds, so there is some room.
-  return { ...p, house: freeNumber(), until: await latestLedger() + Math.ceil(ahead * 1.2) + 60 };
+  return { ...p, house: freeNumber(), until: await latestLedger() + Math.ceil(ahead) };
+}
+
+/**
+ * Why this device must not sign the plan, or null. A link can come from anyone, and some terms could take a
+ * room's money: a phone that is not its own, short minutes, or no time to wait for a phone without network.
+ */
+export function unfair(p: Plan, who: string, phone: Uint8Array | null, now: number): string | null {
+  const own = p.rooms.find((r) => r.payer === who);
+  if (!own && who !== p.seller) return "This account is not part of the plan";
+  if (own && (!phone || toCode(own.phone) !== toCode(phone))) return "The plan lists another phone for your room";
+  if (p.minute !== 60 || p.wait !== WAIT) return "The plan does not use real hours";
+  if (p.start <= now) return "The start time has passed";
+  return null;
 }
 
 const HEAD = 1 + 4 + 8 + 1 + 4 + 2 + 4 + 4 + 32;
@@ -74,7 +91,7 @@ export function decodePlan(text: string): Plan | null {
     return null;
   }
   const count = (b.length - HEAD) / ROOM;
-  if (b[0] !== 1 || !Number.isInteger(count) || count < 3 || count > 40) return null;
+  if (b[0] !== 1 || !Number.isInteger(count) || count < 3 || count > MOST_ROOMS) return null;
   const v = new DataView(b.buffer, b.byteOffset);
   const plan: Plan = {
     house: v.getUint32(1), price: v.getBigUint64(5), minute: v.getUint8(13), start: v.getUint32(14),
@@ -85,13 +102,14 @@ export function decodePlan(text: string): Plan | null {
     }),
   };
   const phones = new Set(plan.rooms.map((r) => toCode(r.phone)));
-  if (phones.size !== count || new Set(signers(plan)).size !== count + 1 || plan.minute === 0 || plan.hours === 0) return null;
-  return plan;
+  if (phones.size !== count || new Set(signers(plan)).size !== count + 1 || plan.minute === 0 || plan.minute > 60) return null;
+  return plan.hours > 0 && plan.hours <= MOST_HOURS && plan.wait <= 24 * 3600 ? plan : null;
 }
 
 const rawKey = (a: string) => Keypair.fromPublicKey(a).rawPublicKey();
 const account = (raw: Uint8Array) => new Keypair({ type: "ed25519", publicKey: new Uint8Array(raw) }).publicKey();
-const noteName = (p: Plan) => `lumenhour ${p.house}`;
+/** Does not show the house number, or a stranger could take that number before the house opens. */
+const noteName = (p: Plan) => `lumenhour ${toCode(hash(new TextEncoder().encode(encodePlan(p)))).slice(0, 32)}`;
 
 function args(p: Plan): xdr.ScVal[] {
   const terms: Terms = { token: TEST_TOKEN, price: p.price, minute: p.minute, start: p.start, hours: p.hours, wait: p.wait };
@@ -130,9 +148,13 @@ function entry(p: Plan, who: string): xdr.SorobanAuthorizationEntry {
 
 const payload = (p: Plan, who: string) => hash(buildAuthorizationEntryPreimage(entry(p, who), p.until, NETWORK).toXdr());
 
-/** Signs the plan and publishes the signature on the signer's own account. */
-export async function agree(key: Keypair, p: Plan): Promise<string> {
-  if (!signers(p).includes(key.publicKey())) throw new Error("This account is not part of the plan");
+/**
+ * Signs the plan and publishes the signature on the signer's own account. A room gives the key of its own
+ * phone, the seller gives null. `short` is for test houses, where a minute takes a second.
+ */
+export async function agree(key: Keypair, p: Plan, phone: Uint8Array | null, short = false): Promise<string> {
+  const why = unfair(short ? { ...p, minute: 60, wait: WAIT } : p, key.publicKey(), phone, await networkTime());
+  if (why) throw new Error(why);
   return writeNote(key, noteName(p), key.sign(payload(p, key.publicKey())));
 }
 
