@@ -8,3 +8,5 @@ test_snapshots/
 .playwright-mcp/
 private/
 *.log
+
+.vercel

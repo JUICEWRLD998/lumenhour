@@ -1,0 +1,5 @@
+contract
+scripts
+test
+.playwright-mcp
+*.log
