@@ -24,6 +24,20 @@ There is no admin, no upgrade and no fee. Unspent money goes back by itself afte
 ## Results
 
 <!-- results: written by npm run table -->
+**Real homes**
+
+None yet.
+
+**Simulated rooms, real contract.** Random cuts, with one phone in each house that lies or sits on a loose plug, and often one that sleeps.
+
+| | Right, to the minute |
+|---|---|
+| Hours with a cut | 67 of 67 |
+| Quiet hours, where the light stays on and the faulty phone must change nothing | 55 of 55 |
+| Houses that stopped because of the network or our code | 0 |
+| Time to close and pay an hour | 3.9 s in the middle, 7.2 s at worst |
+
+Every hour, right or wrong, is in [`data/random-hours.jsonl`](data/random-hours.jsonl) with its transaction. [The last one](https://stellar.expert/explorer/testnet/tx/b9180e724e5ed8782952282dac032ea5729bb271e515c46c6f2387a687f1368f).
 <!-- /results -->
 
 ## Status

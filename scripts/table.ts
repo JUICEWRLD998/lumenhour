@@ -64,7 +64,7 @@ const text = [
   "| | Right, to the minute |",
   "|---|---|",
   `| Hours with a cut | ${score(of("cut"))} |`,
-  `| Quiet hours, where only the faulty phone reports a cut and nothing may change | ${score(of("quiet"))} |`,
+  `| Quiet hours, where the light stays on and the faulty phone must change nothing | ${score(of("quiet"))} |`,
   `| Houses that stopped because of the network or our code | ${of("stopped").length} |`,
   `| Time to close and pay an hour | ${times.length ? `${(times[times.length >> 1]! / 1000).toFixed(1)} s in the middle, ${(times.at(-1)! / 1000).toFixed(1)} s at worst` : "no runs yet"} |`,
   "",
