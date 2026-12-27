@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CONTRACT, TEST_TOKEN, newAccount, openHouse, read, sendReport, server, txLink } from "../lib/chain.ts";
+import { CONTRACT, TEST_TOKEN, newAccount, openHouse, networkTime, read, sendReport, txLink } from "../lib/chain.ts";
 import { hourOf, look, type Log } from "../lib/log.ts";
 import { count } from "../lib/minutes.ts";
 import { newPhoneKey, publicKey, signReport } from "../lib/phone.ts";
@@ -44,7 +44,7 @@ export function ChargerTest() {
       // Two spare keys fill the other rooms. They never report, so this phone alone decides nothing.
       const spare = await Promise.all([newPhoneKey(), newPhoneKey()]);
       const phones = await Promise.all([phone, ...spare].map(publicKey));
-      const start = Number((await server.getLatestLedger()).closeTime) + 15;
+      const start = (await networkTime()) + 15;
       const opened = await openHouse(
         seller,
         { token: TEST_TOKEN, price: 1000n, minute: 1, start, hours: 1, wait: 0 },
@@ -64,7 +64,7 @@ export function ChargerTest() {
       const said = hourOf(log, start, 1, 0);
       say(`Awake ${count(said.seen)} s, with power ${count(said.lit)} s. Signing.`);
       const report = await signReport(phone, { contract: CONTRACT, house: opened.value, hour: 0, room: 0 }, said);
-      while (Number((await server.getLatestLedger()).closeTime) < start + 60) await sleep(1000);
+      while ((await networkTime()) < start + 60) await sleep(1000);
       const sent = await sendReport(payer, opened.value, 0, report);
       say(sent.value ? "The contract accepted the signed report" : "A report was already there", txLink(sent.hash));
 

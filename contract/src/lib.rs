@@ -52,6 +52,7 @@ pub enum Error {
     BadMask = 11,
     StillWaiting = 12,
     RoomGone = 13,
+    NumberTaken = 14,
 }
 
 /// What a room brings when the house opens.
@@ -124,7 +125,6 @@ pub struct Hour {
 #[contracttype]
 #[derive(Clone)]
 enum Key {
-    Count,
     House(u32),
     Hour(u32, u32),
     Report(u32, u32, u32),
@@ -137,6 +137,19 @@ pub struct Opened {
     pub house: u32,
     pub seller: Address,
     pub rooms: u32,
+}
+
+/// A report that was taken, with its signature, so that anyone can work the hour out again.
+#[contractevent]
+pub struct Reported {
+    #[topic]
+    pub house: u32,
+    #[topic]
+    pub hour: u32,
+    pub room: u32,
+    pub seen: u64,
+    pub lit: u64,
+    pub sig: BytesN<64>,
 }
 
 #[contractevent]
@@ -165,14 +178,18 @@ pub struct Lumenhour;
 impl Lumenhour {
     /// Whoever deploys the contract pays to keep its code, so that opening a house stays cheap.
     pub fn __constructor(env: Env) {
-        env.storage().instance().set(&Key::Count, &0u32);
         env.storage().instance().extend_ttl(CODE_TTL, CODE_TTL);
     }
 
     /// Opens a house. The seller and every payer sign this one call, and with it the whole room
     /// list, so nobody can add an invented room later.
+    ///
+    /// `house` is any free number. A counter kept here would make houses that open in the same
+    /// moment block each other.
+    #[allow(clippy::too_many_arguments)]
     pub fn open(
         env: Env,
+        house: u32,
         seller: Address,
         token: Address,
         price: i128,
@@ -181,7 +198,10 @@ impl Lumenhour {
         hours: u32,
         wait: u32,
         rooms: Vec<NewRoom>,
-    ) -> u32 {
+    ) {
+        if env.storage().persistent().has(&Key::House(house)) {
+            panic_with_error!(&env, Error::NumberTaken);
+        }
         if price < 0 || minute == 0 || minute > 60 || hours == 0 || hours > MAX_HOURS || wait > MAX_WAIT {
             panic_with_error!(&env, Error::BadTerms);
         }
@@ -190,7 +210,6 @@ impl Lumenhour {
         }
         seller.require_auth();
 
-        let id: u32 = env.storage().instance().get(&Key::Count).unwrap_or(0);
         let mut list = Vec::new(&env);
         let mut phones = Map::new(&env);
         let mut purses: Map<Address, i128> = Map::new(&env);
@@ -208,7 +227,7 @@ impl Lumenhour {
             phones.set(r.phone.clone(), ());
             purses.set(r.payer.clone(), purses.get(r.payer.clone()).unwrap_or(0) + r.amount);
             let key = Key::Phone(r.phone.clone());
-            env.storage().persistent().set(&key, &(id, i as u32));
+            env.storage().persistent().set(&key, &(house, i as u32));
             env.storage().persistent().extend_ttl(&key, RECORD_TTL, RECORD_TTL);
             list.push_back(Room { payer: r.payer, phone: r.phone, left: r.amount, until: u32::MAX });
         }
@@ -221,15 +240,13 @@ impl Lumenhour {
         }
 
         let count = list.len();
-        env.storage().instance().set(&Key::Count, &(id + 1));
         env.deployer().extend_ttl_for_contract_instance(env.current_contract_address(), RECORD_TTL, RECORD_TTL);
-        let house = House {
+        let h = House {
             seller: seller.clone(), token, price, minute, start, hours, wait,
             next: 0, lit: false, owed: 0, rooms: list,
         };
-        save(&env, id, &house);
-        Opened { house: id, seller, rooms: count }.publish(&env);
-        id
+        save(&env, house, &h);
+        Opened { house, seller, rooms: count }.publish(&env);
     }
 
     /// Stores one phone's report for an hour that is over. Anyone may deliver it, because the
@@ -469,6 +486,7 @@ fn accept(env: &Env, h: &House, house: u32, hour: u32, r: &Report) -> bool {
     }
     env.storage().temporary().set(&key, &(r.seen, r.lit));
     env.storage().temporary().extend_ttl(&key, REPORT_TTL, REPORT_TTL);
+    Reported { house, hour, room: r.room, seen: r.seen, lit: r.lit, sig: r.sig.clone() }.publish(env);
     true
 }
 

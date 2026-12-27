@@ -7,7 +7,7 @@ import type { Report } from "./phone.ts";
 
 export const NETWORK = Networks.TESTNET;
 export const CONTRACT = deployment.contract;
-export const server = new rpc.Server("https://soroban-testnet.stellar.org");
+const server = new rpc.Server("https://soroban-testnet.stellar.org");
 /** Test money: the network's own coin, which its Friendbot gives away. */
 export const TEST_TOKEN = Asset.native().contractId(NETWORK);
 /** Reads need a source account, but any address will do. */
@@ -18,6 +18,28 @@ export const txLink = (hash: string) => `https://stellar.expert/explorer/testnet
 export const contractLink = (id: string) => `https://stellar.expert/explorer/testnet/contract/${id}`;
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/**
+ * Asks the network again when its public server is busy or the connection drops. Safe for sending
+ * too: a transaction has one hash, so the same one cannot count twice.
+ */
+async function patient<T>(ask: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await ask();
+    } catch (e) {
+      const { code, message = "" } = e as { code?: number | string; message?: string };
+      const busy = code === -32004 || /fetch failed|failed to fetch|network|timeout|429|50[234]/i.test(message);
+      if (!busy || attempt === 6) throw e instanceof Error ? e : new Error(message || String(e));
+      await sleep(400 * 2 ** attempt * (0.5 + Math.random()));
+    }
+  }
+}
+
+/** The network's own time, in seconds. Contract deadlines follow this clock, not the device's. */
+export async function networkTime(): Promise<number> {
+  return Number((await patient(() => server.getLatestLedger())).closeTime);
+}
 
 /** Errors of the contract, in words a person can use. Numbers match `Error` in the contract. */
 const REASONS: Record<number, string> = {
@@ -34,6 +56,7 @@ const REASONS: Record<number, string> = {
   11: "the report claims impossible minutes",
   12: "still waiting for phones that have not reported",
   13: "the room has left",
+  14: "that house number is taken",
 };
 
 export class Refused extends Error {
@@ -41,8 +64,11 @@ export class Refused extends Error {
   constructor(detail: string) {
     const found = /Error\(Contract, #(\d+)\)/.exec(detail);
     const code = found ? Number(found[1]) : null;
-    const signature = /Error\(Crypto/.test(detail);
-    super(code ? (REASONS[code] ?? detail) : signature ? "the phone did not sign this" : detail.slice(0, 300));
+    const known = code ? REASONS[code]
+      : /Error\(Crypto/.test(detail) ? "the phone did not sign this"
+      : /Error\(Auth/.test(detail) ? "someone who has to sign did not"
+      : undefined;
+    super(known ?? detail.slice(0, 300));
     this.code = code;
   }
 }
@@ -74,12 +100,12 @@ export async function submit<T>(
   payer: Keypair, make: (auth?: xdr.SorobanAuthorizationEntry[]) => xdr.Operation, others: Keypair[] = [],
 ): Promise<Sent<T>> {
   const began = Date.now();
-  const sequence = (await server.getAccount(payer.publicKey())).sequenceNumber();
+  const sequence = (await patient(() => server.getAccount(payer.publicKey()))).sequenceNumber();
   const prepare = async (auth?: xdr.SorobanAuthorizationEntry[]) => {
     const tx = new TransactionBuilder(new Account(payer.publicKey(), sequence), {
       fee: BASE_FEE, networkPassphrase: NETWORK,
     }).addOperation(make(auth)).setTimeout(60).build();
-    const sim = await server.simulateTransaction(tx);
+    const sim = await patient(() => server.simulateTransaction(tx));
     if (rpc.Api.isSimulationError(sim)) throw new Refused(sim.error);
     return { tx, sim };
   };
@@ -98,9 +124,15 @@ export async function submit<T>(
 
   const ready = rpc.assembleTransaction(tx, sim).build();
   ready.sign(payer);
-  const sent = await server.sendTransaction(ready);
-  if (sent.status === "ERROR") throw new Error("The network did not take the transaction.");
-  const done = await server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 500 });
+  let sent = await patient(() => server.sendTransaction(ready));
+  for (let i = 0; i < 5 && sent.status === "TRY_AGAIN_LATER"; i++) {
+    await sleep(2000);
+    sent = await patient(() => server.sendTransaction(ready));
+  }
+  if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
+    throw new Error("The network did not take the transaction. Try again in a minute.");
+  }
+  const done = await patient(() => server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 700 }));
   if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`Transaction ${sent.hash} failed.`);
   return {
     hash: sent.hash,
@@ -119,7 +151,7 @@ export async function read<T>(method: string, args: xdr.ScVal[], contract = CONT
   const tx = new TransactionBuilder(new Account(NOBODY, "0"), { fee: BASE_FEE, networkPassphrase: NETWORK })
     .addOperation(Operation.invokeContractFunction({ contract, function: method, args }))
     .setTimeout(60).build();
-  const sim = await server.simulateTransaction(tx);
+  const sim = await patient(() => server.simulateTransaction(tx));
   if (rpc.Api.isSimulationError(sim)) throw new Refused(sim.error);
   return (sim.result ? scValToNative(sim.result.retval) : undefined) as T;
 }
@@ -127,9 +159,9 @@ export async function read<T>(method: string, args: xdr.ScVal[], contract = CONT
 /** Milliseconds to add to this device's clock to get the network's. */
 export async function clockOffset(): Promise<number> {
   const before = Date.now();
-  const { closeTime } = await server.getLatestLedger();
+  const network = await networkTime();
   const here = (before + Date.now()) / 2;
-  const drift = Number(closeTime) * 1000 - here;
+  const drift = network * 1000 - here;
   // A ledger closes about every five seconds, so a small difference is only its age.
   return Math.abs(drift) < 10_000 ? 0 : drift;
 }
@@ -179,12 +211,16 @@ export interface Hour {
   paid: bigint;
 }
 
-export function openHouse(seller: Keypair, t: Terms, rooms: NewRoom[], payers: Keypair[], contract = CONTRACT) {
+export async function openHouse(
+  seller: Keypair, t: Terms, rooms: NewRoom[], payers: Keypair[], contract = CONTRACT,
+): Promise<Sent<number>> {
+  const house = 100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000);
   const list = rooms.map((r) => struct({ payer: address(r.payer), phone: bytes(r.phone), amount: i128(r.amount) }));
-  return send<number>(seller, "open", [
-    address(seller.publicKey()), address(t.token), i128(t.price), u32(t.minute), u64(t.start), u32(t.hours),
+  const sent = await send<void>(seller, "open", [
+    u32(house), address(seller.publicKey()), address(t.token), i128(t.price), u32(t.minute), u64(t.start), u32(t.hours),
     u32(t.wait), xdr.ScVal.scvVec(list),
   ], payers, contract);
+  return { ...sent, value: house };
 }
 
 export const sendReport = (payer: Keypair, house: number, hour: number, r: Report, contract = CONTRACT) =>
@@ -200,3 +236,37 @@ export const readHour = (house: number, hour: number, contract = CONTRACT) =>
 
 export const findPhone = (phone: Uint8Array, contract = CONTRACT) =>
   read<[number, number] | null>("find", [bytes(phone)], contract);
+
+/** One hour as the ledger's events tell it: every report that was taken, and the closing. */
+export interface HourStory {
+  hour: number;
+  reports: Report[];
+  closed?: Hour & { tx: string; at: string };
+}
+
+/** Everything published about one house. The network keeps events for about seven days. */
+export async function houseStory(house: number, since: number, contract = CONTRACT): Promise<HourStory[]> {
+  const { sequence, closeTime } = await patient(() => server.getLatestLedger());
+  const { oldestLedger } = await patient(() => server.getHealth());
+  const age = Math.ceil((Number(closeTime) - since) / 5);
+  const topic = u32(house).toXDR("base64");
+  const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [contract], topics: [["*", topic, "*"]] }];
+  const hours = new Map<number, HourStory>();
+  const startLedger = Math.max(oldestLedger + 10, sequence - age - 400);
+  let page = await patient(() => server.getEvents({ startLedger, filters, limit: 200 }));
+  for (;;) {
+    for (const event of page.events) {
+      const [name, , hour] = event.topic.map((t) => scValToNative(t)) as [string, number, number];
+      const data = scValToNative(event.value) as Report & Hour;
+      const story = hours.get(hour) ?? { hour, reports: [] };
+      hours.set(hour, story);
+      if (name === "reported") story.reports.push({ room: data.room, seen: data.seen, lit: data.lit, sig: new Uint8Array(data.sig) });
+      if (name === "closed") story.closed = { lit: data.lit, sure: data.sure, phones: data.phones, paid: data.paid, tx: event.txHash, at: event.ledgerClosedAt };
+    }
+    const reached = Number(BigInt(page.cursor.split("-")[0]!) >> 32n);
+    if (reached >= sequence) break;
+    const { cursor } = page;
+    page = await patient(() => server.getEvents({ cursor, filters, limit: 200 }));
+  }
+  return [...hours.values()].sort((a, b) => a.hour - b.hour);
+}

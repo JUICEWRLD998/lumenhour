@@ -35,9 +35,10 @@ Needs Node 22.12 or newer. No wallet, no keys: test accounts are made on the spo
 
 ```bash
 npm install
-npm run dev                  # the charger test page
-npm test                     # minute rule, minute log, signatures
-npx tsx scripts/smoke.ts     # a one-minute house on testnet with five simulated phones
+npm run demo                 # about 90 seconds: three houses on testnet, eight ways to cheat them
+npm run verify <house> ...   # works closed hours out again from the phones' signed reports
+npm test                     # the rule, the minute log, signatures, the verifier
+npm run dev                  # the site
 ```
 
 The contract needs Rust 1.101 with the `wasm32v1-none` target, and `stellar-cli` 30:

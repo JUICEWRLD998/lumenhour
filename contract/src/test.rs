@@ -54,8 +54,9 @@ impl Home {
             StellarAssetClient::new(&env, &token).mint(payer, &EACH);
             list.push_back(NewRoom { payer: payer.clone(), phone: public(&env, p), amount: each });
         }
-        let house = LumenhourClient::new(&env, &id)
-            .open(&seller, &token, &price, &60, &START, &hours, &wait, &list);
+        let house = 7;
+        LumenhourClient::new(&env, &id)
+            .open(&house, &seller, &token, &price, &60, &START, &hours, &wait, &list);
         Home { env, id, house, token, seller, payers, phones }
     }
     fn c(&self) -> LumenhourClient<'_> {
@@ -341,7 +342,7 @@ fn opening_checks_the_terms() {
         v
     };
     let open = |price: i128, minute: u32, hours: u32, wait: u32, r: &Vec<NewRoom>| {
-        c.try_open(&t.seller, &t.token, &price, &minute, &START, &hours, &wait, r)
+        c.try_open(&8, &t.seller, &t.token, &price, &minute, &START, &hours, &wait, r)
     };
     let ok = rooms(3, 0);
     refused!(open(-1, 60, 1, 0, &ok), Error::BadTerms);
@@ -360,8 +361,9 @@ fn opening_checks_the_terms() {
     let mut own = ok.clone();
     own.set(1, NewRoom { payer: t.seller.clone(), ..ok.get(1).unwrap() });
     refused!(open(0, 60, 1, 0, &own), Error::SellerPays);
-    assert_eq!(open(0, 60, 1, 0, &ok), Ok(Ok(1)));
-    assert_eq!(c.find(&public(&t.env, &phone(2))), Some((1, 2)));
+    assert_eq!(open(0, 60, 1, 0, &ok), Ok(Ok(())));
+    assert_eq!(c.find(&public(&t.env, &phone(2))), Some((8, 2)));
+    refused!(open(0, 60, 1, 0, &ok), Error::NumberTaken);
 }
 
 /// Leaves out one signer at a time: the seller, then each payer.
@@ -372,7 +374,7 @@ fn everyone_signs_the_same_list() {
     for (i, payer) in t.payers.iter().enumerate() {
         list.push_back(NewRoom { payer: payer.clone(), phone: public(&t.env, &phone(i as u8)), amount: 0 });
     }
-    let args = (&t.seller, &t.token, 0i128, 60u32, START, 1u32, 0u32, &list).into_val(&t.env);
+    let args = (9u32, &t.seller, &t.token, 0i128, 60u32, START, 1u32, 0u32, &list).into_val(&t.env);
     let invoke = MockAuthInvoke { contract: &t.id, fn_name: "open", args, sub_invokes: &[] };
     let mut signers = std::vec![t.seller.clone()];
     signers.extend(t.payers.iter().cloned());
@@ -380,7 +382,7 @@ fn everyone_signs_the_same_list() {
         let auths: StdVec<_> = signers.iter().enumerate().filter(|(i, _)| *i != missing)
             .map(|(_, a)| MockAuth { address: a, invoke: &invoke }).collect();
         let r = t.c().mock_auths(&auths)
-            .try_open(&t.seller, &t.token, &0, &60, &START, &1, &0, &list);
+            .try_open(&9, &t.seller, &t.token, &0, &60, &START, &1, &0, &list);
         assert_eq!(r.is_ok(), missing == signers.len());
     }
     assert!(t.c().mock_auths(&[]).try_stop(&t.house).is_err());

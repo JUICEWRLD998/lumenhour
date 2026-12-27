@@ -14,6 +14,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "demo": "tsx scripts/demo.ts",
+    "verify": "tsx scripts/verify.ts",
     "deploy:contract": "tsx scripts/deploy.ts"
   },
   "dependencies": {
