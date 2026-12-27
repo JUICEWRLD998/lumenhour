@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { agree, decodePlan, shareOf, signers, type Plan } from "../../lib/plan.ts";
 import { usePlan, type View } from "../follow.ts";
 import { clock, coins, day, sayError } from "../format.ts";
+import { expectHouse } from "../meter.ts";
 import { Problem } from "../ui.tsx";
 import { Terms } from "./New.tsx";
 
@@ -114,6 +115,7 @@ function RoomPart({ plan, view, room, start, refresh }: { plan: Plan; view: View
     setProblem("");
     try {
       await agree(room, plan, view.phone);
+      await expectHouse(plan.house);
       refresh();
     } catch (e) {
       setProblem(sayError(e));

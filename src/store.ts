@@ -10,9 +10,11 @@ async function run<T>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBR
   const db = await open();
   try {
     return await new Promise<T>((done, fail) => {
-      const request = act(db.transaction("kv", mode).objectStore("kv"));
-      request.onsuccess = () => done(request.result);
-      request.onerror = () => fail(request.error);
+      const change = db.transaction("kv", mode);
+      const request = act(change.objectStore("kv"));
+      // Only a completed transaction is really stored. A request alone can still be undone by a crash.
+      change.oncomplete = () => done(request.result);
+      change.onabort = change.onerror = () => fail(change.error);
     });
   } finally {
     db.close();
