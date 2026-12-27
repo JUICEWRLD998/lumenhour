@@ -31,7 +31,7 @@ export function Ask({ label, title, text, act }: { label: string; title: string;
               {problem && <Problem>{problem}</Problem>}
             </AlertDialog.Body>
             <AlertDialog.Footer>
-              <Button variant="tertiary" onPress={() => setOpen(false)}>Keep it</Button>
+              <Button variant="tertiary" onPress={() => setOpen(false)}>Cancel</Button>
               <Button isPending={busy} onPress={go}>{busy ? "Asking the contract" : label}</Button>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>
