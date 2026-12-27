@@ -6,6 +6,8 @@ export function coins(amount: bigint): string {
   return `${n.toLocaleString("en", { maximumFractionDigits: n !== 0 && Math.abs(n) < 0.1 ? 4 : 2 })} XLM`;
 }
 
+export const minutes = (n: number) => `${n} ${n === 1 ? "minute" : "minutes"}`;
+
 export const clock = (seconds: number) =>
   new Date(seconds * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 

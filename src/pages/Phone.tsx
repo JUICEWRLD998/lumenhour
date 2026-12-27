@@ -2,7 +2,7 @@ import { Button } from "@heroui/react";
 import { useEffect, useState } from "react";
 import { txLink } from "../../lib/chain.ts";
 import { count } from "../../lib/minutes.ts";
-import { clock } from "../format.ts";
+import { clock, minutes } from "../format.ts";
 import { HourLine } from "../HourLine.tsx";
 import { Meter, type MeterView } from "../meter.ts";
 import { stayAwake } from "../power.ts";
@@ -111,7 +111,7 @@ function Running({ view, house }: { view: MeterView; house: NonNullable<MeterVie
             <HourLine {...view.now.seen} tall />
             <p className="flex justify-between text-sm text-muted">
               <span>{clock(from(view.now.hour))}</span>
-              <span>{count(view.now.seen.lit)} minutes with power so far</span>
+              <span>{minutes(count(view.now.seen.lit))} with power so far</span>
               <span>{clock(from(view.now.hour + 1))}</span>
             </p>
           </>

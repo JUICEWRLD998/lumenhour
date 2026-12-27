@@ -7,7 +7,7 @@ import {
 import { hourOf, look, type Log } from "../../lib/log.ts";
 import { FULL, count, decide, type Seen } from "../../lib/minutes.ts";
 import { newPhoneKey, publicKey, signReport } from "../../lib/phone.ts";
-import { coins, sayError } from "../format.ts";
+import { coins, minutes, sayError } from "../format.ts";
 import { HourLine } from "../HourLine.tsx";
 import { stayAwake, watchPower, type Power } from "../power.ts";
 import { Figure, Problem, Receipt } from "../ui.tsx";
@@ -135,12 +135,12 @@ export function Try() {
             ? <Button size="lg" variant="tertiary" onPress={() => setPlugged((on) => !on)}>
                 {plugged ? "Pull your plug" : "Put your plug back"}
               </Button>
-            : <p className="self-center text-muted">{charger ? "Or pull out your charger." : "Your charger is out."}</p>}
+            : <p className="self-center font-medium">{charger ? "Now pull out your real charger." : "Your charger is out. Put it back when you like."}</p>}
         </div>
       )}
       {phase.name === "closing" && <p role="status" className="text-lg">{phase.step}</p>}
       <AnimatePresence>
-        {phase.name === "done" && <Result phase={phase} again={() => setPhase({ name: "ready" })} />}
+        {phase.name === "done" && <Result phase={phase} real={charger !== null} again={() => setPhase({ name: "ready" })} />}
       </AnimatePresence>
     </div>
   );
@@ -158,15 +158,17 @@ function House({ phase }: { phase: Extract<Phase, { rooms: Seen[] }> }) {
           {phase.name === "live" ? `Minute ${Math.min(60, phase.second + 1)} of 60` : `${count(lit & known)} minutes with light`}
         </span>
       </div>
-      <div className="grid items-end gap-3 sm:grid-cols-[9rem_1fr]">
+      <div className="grid items-end gap-3 sm:grid-cols-[9rem_1fr_2rem]">
         <span className="hidden font-medium sm:block">Decides the money</span>
         <HourLine seen={known} lit={lit & known} sure={sure} tall />
+        <span className="num hidden text-right sm:block">{count(lit & known)}</span>
       </div>
       <ul className="m-0 grid list-none gap-3 border-t border-rule p-0 pt-5">
         {phase.rooms.map((room, i) => (
-          <li key={i} className="grid grid-cols-[5.5rem_1fr] items-center gap-3 sm:grid-cols-[9rem_1fr]">
+          <li key={i} className="grid grid-cols-[5.5rem_1fr_1.5rem] items-center gap-3 sm:grid-cols-[9rem_1fr_2rem]">
             <span className={i === MINE ? "font-medium" : "text-muted"}>{i === MINE ? "Your room" : `Room ${i + 1}`}</span>
             <HourLine {...room} />
+            <span className="num text-right text-sm text-muted">{count(room.lit)}</span>
           </li>
         ))}
       </ul>
@@ -186,8 +188,10 @@ function differs(rooms: Seen[], second: number, state: boolean): boolean {
   return (mine.seen & at) !== 0n && ((mine.lit & at) !== 0n) !== state;
 }
 
-function Result({ phase, again }: { phase: Extract<Phase, { name: "done" }>; again: () => void }) {
+function Result({ phase, real, again }: { phase: Extract<Phase, { name: "done" }>; real: boolean; again: () => void }) {
   const lit = count(phase.hour.lit);
+  const mine = phase.rooms[MINE]!;
+  const out = count(mine.seen & ~mine.lit);
   const back = EACH - PRICE * BigInt(lit);
   return (
     <motion.section className="grid gap-6" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
@@ -195,6 +199,13 @@ function Result({ phase, again }: { phase: Extract<Phase, { name: "done" }>; aga
       <h2 className="max-w-none text-3xl sm:text-4xl">
         {lit} of 60 minutes had light. {back > 0n ? `${coins(back)} came back to you.` : "Nothing to give back."}
       </h2>
+      {real && (
+        <p>
+          {out > 0
+            ? `Your own charger was out for ${minutes(out)}, and this device noticed.`
+            : "Your own charger stayed in all the time. Run it again and pull it out to test this device."}
+        </p>
+      )}
       <dl className="m-0 grid grid-cols-2 gap-6 border-y border-rule py-6 sm:grid-cols-4">
         <Figure name="You put in">{coins(EACH)}</Figure>
         <Figure name="You paid">{coins(EACH - back)}</Figure>
