@@ -41,12 +41,13 @@ for (const { house, place } of homes) {
   rows.push(`| [${house}](https://lumenhour.vercel.app/#/house/${house}), ${place} | ${counted.length} | ${flat} | ${lit} | ${flat - lit} | ${ended} | ${alone} | ${a.hours.length - counted.length} |`);
 }
 
-interface Run { kind: "quiet" | "cut" | "stopped"; ok: boolean; house: number; truth: number; ms: number; tx: string }
+interface Run { kind: "quiet" | "cut" | "stopped"; ok: boolean; house: number; truth: number; ms: number; fee?: number; tx: string }
 const log = "data/random-hours.jsonl";
 const runs: Run[] = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
 const of = (kind: Run["kind"]) => runs.filter((r) => r.kind === kind);
 const score = (list: Run[]) => `${list.filter((r) => r.ok).length} of ${list.length}`;
 const times = runs.filter((r) => r.ms).map((r) => r.ms).sort((x, y) => x - y);
+const fees = runs.flatMap((r) => r.fee ?? []).sort((x, y) => x - y);
 const last = runs.findLast((r) => r.tx);
 
 // The plain alternatives on the same hours: a flat price, and believing one phone, tried with every room in turn.
@@ -70,24 +71,27 @@ for (const id of new Set(runs.filter((r) => r.tx).map((r) => r.house))) {
 
 const text = [
   START,
-  "**Real homes**",
-  "",
-  homes.length === 0 ? "None yet." : [
+  "**Real homes:** " + (homes.length === 0 ? "none yet." : [
+    "",
+    "",
     "| House | Hours | Minutes a flat price charges | Minutes Lumenhour charged | Not charged | Cuts | Minutes one phone alone gets wrong | Hours with too few phones |",
     "|---|---|---|---|---|---|---|---|",
     ...rows,
-  ].join("\n"),
+  ].join("\n")),
   "",
-  "**Simulated rooms, real contract.** Random cuts, with one phone in each house that lies or sits on a loose plug, and often one that sleeps.",
+  "**Simulated rooms, real contract.** A script makes up when the light was on, and five phones report it. One of them lies or sits on a",
+  "loose plug, and often another one sleeps. The contract then has to find the true minutes. This tests the code. It cannot show that real",
+  "phones behave this well.",
   "",
-  "| | Right, to the minute |",
+  "| | Result |",
   "|---|---|",
-  `| Hours with a cut | ${score(of("cut"))} |`,
-  `| Quiet hours, where the light stays on and the faulty phone must change nothing | ${score(of("quiet"))} |`,
-  `| The same hours if one phone were believed, tried with each room in turn | ${trusted - fooled} of ${trusted} |`,
-  `| Dark minutes a flat price would have charged each room for in these hours | ${flatOver} |`,
+  `| Hours with a cut, right to the minute | ${score(of("cut"))} |`,
+  `| Hours without a cut, where the faulty phone must change nothing | ${score(of("quiet"))} |`,
+  `| The same hours if a single phone decided, tried with each room in turn | ${trusted - fooled} of ${trusted} |`,
+  `| Dark minutes that a flat price would have charged each room for | ${flatOver} |`,
   `| Houses that stopped because of the network or our code | ${of("stopped").length} |`,
   `| Time to close and pay an hour | ${times.length ? `${(times[times.length >> 1]! / 1000).toFixed(1)} s in the middle, ${(times.at(-1)! / 1000).toFixed(1)} s at worst` : "no runs yet"} |`,
+  ...(fees.length ? [`| Network fee to close and pay an hour for five rooms, middle of ${fees.length} | ${(fees[fees.length >> 1]! / 1e7).toFixed(3)} XLM |`] : []),
   "",
   `Every hour, right or wrong, is in [\`${log}\`](${log}) with its transaction.${last ? ` [The last one](${txLink(last.tx)}).` : ""}`,
   END,
