@@ -45,8 +45,7 @@ export function Home() {
         <h2>When phones disagree</h2>
         <p className="max-w-[60ch]">
           One phone never decides. The house goes dark, or comes back on, only when at least two phones are awake and
-          more of them agree than disagree. So a loose plug costs the seller nothing, and one dishonest room changes
-          nothing.
+          most of them say so. So a loose plug costs the seller nothing, and one dishonest room changes nothing.
         </p>
       </section>
     </div>
