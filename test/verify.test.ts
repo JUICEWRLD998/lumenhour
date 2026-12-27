@@ -31,6 +31,7 @@ it("notices every way an hour can be wrong", async () => {
     ["lit minutes", [{ ...h, closed: { ...h.closed, lit: FULL } }]],
     ["decided minutes", [{ ...h, closed: { ...h.closed, sure: 0n } }]],
     ["too much", [{ ...h, closed: { ...h.closed, paid: 10_000n } }]],
+    ["counted", [{ ...h, closed: { ...h.closed, phones: 2 } }]],
     ["missing", [{ ...h, hour: 1 }]],
   ];
   for (const [word, story] of spoiled) expect((await recompute(5, house, story)).join()).toContain(word);
