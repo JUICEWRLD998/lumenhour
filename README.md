@@ -105,6 +105,10 @@ show that real phones behave this well. At least three of the five phones are al
 Every hour, right or wrong, is in [`data/random-hours.jsonl`](data/random-hours.jsonl) with its transaction. [The last one](https://stellar.expert/explorer/testnet/tx/35c953dcc4912fc9fc3b5fa9235decefb95feb321cc0420a12377baf3d3ac430).
 <!-- /results -->
 
+**One full hour of 60 real minutes** (`npm run hour`, 28 December). Three phones ran the meter code of the phone page, with simulated chargers.
+In that hour one plug was kicked out, the light went for 15 minutes, one phone lost its network for 25, and one restarted. The contract found 45 lit minutes, as planned.
+It paid the seller for them and gave the other 15 back ([payment](https://stellar.expert/explorer/testnet/tx/2810aa5fb495633a8f5d7015e082aa473d7e83830261f2401ff45eb10404298e)).
+
 **Two real chargers, pulled by hand**
 
 | Device | What happened |
@@ -116,7 +120,7 @@ Every hour, right or wrong, is in [`data/random-hours.jsonl`](data/random-hours.
 
 | Real | Simulated | Not done yet |
 |---|---|---|
-| The contract, every signature and every payment, on Stellar testnet | All rooms in `npm run demo` and in the 154 hours | No real house runs on it |
+| The contract, every signature and every payment, on Stellar testnet | All rooms in `npm run demo`, in the 154 hours and in the full hour | No real house runs on it |
 | Two chargers pulled by hand | Four of the five rooms on the try page | No outside audit |
 | | Test money, and minutes that last one second in the demo | No full month: a house may last that long, but I have not run one |
 
@@ -164,6 +168,7 @@ You need Node 22.12 or newer. No key and no wallet: the scripts make their own t
 | `npm run apart` | A seller and three rooms that never share a key | 2 minutes |
 | `npm run verify` | Works out every hour in [`data/`](data) again from the phones' signatures | seconds |
 | `npm test` | 45 unit tests | seconds |
+| `npm run hour` | One hour in real time, with a cut and phones in trouble. Keep the computer awake | 65 minutes |
 | `npm run many -- 4 3` | New random hours on testnet, compared with the truth | 4 minutes |
 
 For the contract you need Rust 1.101 with the `wasm32v1-none` target, and `stellar-cli` 30:

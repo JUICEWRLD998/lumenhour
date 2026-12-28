@@ -15,6 +15,7 @@ passed. Its last line gives the `npm run verify` command that works the same hou
 | What decides if the light was on? | `close` in `contract/src/lib.rs`. The same rule in TypeScript: `decide` in `lib/minutes.ts` |
 | How do rooms agree without a server? | `lib/plan.ts`, and `npm run apart` for a live check with four separate accounts (2 minutes) |
 | What if a phone loses its network or restarts? | `src/meter.ts` and the 30 tests in `test/meter.test.ts` |
+| Does it work for a full hour in real time? | `npm run verify 754209` checks one such hour. `npm run hour` runs a new one (65 minutes) |
 | How is a report signed? | `signReport` in `lib/phone.ts`, checked by `accept` in the contract |
 | Can one side cheat? | `contract/src/test.rs`, and the first half of `npm run demo` |
 | Would the tests notice a bug? | `node scripts/planted.mjs` plants 21 bugs one at a time. It needs Rust and about 10 minutes |

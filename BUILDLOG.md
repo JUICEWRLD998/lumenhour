@@ -38,3 +38,7 @@ What broke, why, and the fix.
   the phone asked where it belongs. Now the phone joins only a house in which its own account pays.
 - **27 Dec. The meter lost minutes when things went wrong together.** 25 of 30 new tests failed on the old meter: slowed timers, a clock that was set by
   hand, one refused report that blocked all later ones, and several hours due at once after a long time without internet. All 30 pass now.
+- **28 Dec. The first full hour of 60 minutes failed.** The laptop went to sleep after four minutes. The three phones reported those four and marked
+  the rest as not seen, so [the last state stood](https://stellar.expert/explorer/testnet/tx/92131fae037957ba06eba42e7c068f84f9b931cb1c1abfcf097cf1db3c471553) and the seller was paid for all 60. That is now in the known limits. The run also
+  met an empty answer from Stellar's server, and the site now asks again. A second run was stopped because the laptop was low on memory. The third one
+  [passed](https://stellar.expert/explorer/testnet/tx/2810aa5fb495633a8f5d7015e082aa473d7e83830261f2401ff45eb10404298e).
