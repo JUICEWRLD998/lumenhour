@@ -23,4 +23,4 @@ passed. Its last line gives the `npm run verify` command that works the same hou
 
 **Simulated:** every room in the demo, and four of the five rooms on the try page. One second stands for one minute there.
 **Real:** the contract, the signatures, the payments on testnet, and two chargers that were pulled by hand (see README).
-**Not done:** no real home has used it, and no seller has agreed to it. Test money only.
+**Not done:** no real house runs on it, and nobody outside has audited it. Test money only. All limits: `docs/limits.md`.

@@ -1,72 +1,82 @@
 # Lumenhour
 
-**Pay for light only while it is on. A phone on its charger is the meter.**
+**Pay for light only while it is on.**
 
-In January 2026, students in private hostels in Ile-Ife, Nigeria petitioned their university. The hostels had promised electricity 24 hours
-a day, and it did not come. One of them said: "I paid ₦250,000. Others paid ₦300,000 and ₦350,000. [...] we are not getting what we paid for"
+In a shared house, the rooms often pay one person for light, and the price stays the same when the light fails. With Lumenhour the money
+waits in a contract on Stellar. Phones on their chargers note every minute with and without power. The seller is paid for the lit
+minutes, and the rest goes back to the rooms. In 154 simulated hours on testnet, every one was right to the minute.
+
+**[Try it in one minute](https://lumenhour.vercel.app/#/try)** (no wallet, no login) · [Open the app](https://lumenhour.vercel.app) · [The contract on testnet](https://stellar.expert/explorer/testnet/contract/CAH3TX4CV5X2ODU55PQG6UWRDF3ZPAKK425KYJLFQO6BKKHJSQXTXSM6)
+
+![The page of a test house: six hours, three of them with a cut, each with its lit minutes, its price and a receipt](docs/house.png)
+
+## For judges: three minutes
+
+1. **Cut the light.** Open [the try page](https://lumenhour.vercel.app/#/try) in Chrome and start the hour. Press "Cut the light in the whole
+   house". You see the minutes turn dark, and at the end money comes back.
+2. **Try to fool it.** Run it again on a laptop or an Android phone, and pull only your own charger. Your room turns dark, but the house stays lit: one phone never decides.
+3. **Check the payment.** Press "See the payment on Stellar" on the result.
+4. **Or use a terminal:** `npm install && npm run demo` runs three houses and eight attempts to cheat them, in about 90 seconds.
+
+| You score | Read |
+|---|---|
+| Working product | [What is real](#what-is-real-and-what-is-not), [Results](#results), [Run it yourself](#run-it-yourself) |
+| Innovation | [How it works](#how-it-works), [Why Stellar](#why-stellar) |
+| Market fit | [The problem](#the-problem), [Who it is for](#who-it-is-for) |
+| Code quality | [The contract](contract/src/lib.rs), [its tests](contract/src/test.rs), [Find your way in the code](#find-your-way-in-the-code) |
+
+## The problem
+
+**A hostel owner told me how it works in his hostel.** Light is paid for at the end of every month. The bill is usually high, and they do not
+get the light they pay for. I told him and students who live there about Lumenhour. The students like it and are willing to use it. He
+asked how secure and reliable it is. [The answer is below](#is-it-secure-and-reliable).
+
+**It is not only his hostel.** In January 2026, students in private hostels in Ile-Ife, Nigeria petitioned their university, because the
+electricity they had been promised did not come. One of them said: "we are not getting what we paid for"
 ([news report](https://thenigeriaeducationnews.com/2026/01/15/students-petition-student-affairs-over-prolonged-power-failure-in-private-hostels/)).
-They had paid before the light failed.
 
-With Lumenhour, the money for light waits in a contract on Stellar instead:
+Such an argument is hard to settle without a record that both sides trust.
 
-1. Every room puts in money for the hours it was promised.
-2. Every room leaves an old phone on its charger. The phone notes each minute with and without power.
-3. After every hour the contract compares the phones and pays the seller for the lit minutes only.
-4. At the end, the money for the dark minutes goes back to the rooms.
+## How it works
 
-**[Try it in one minute](https://lumenhour.vercel.app/#/try).** No wallet and no login. Cut the light in the whole house, and money comes back.
-Then pull out your own charger: the house stays lit, because one phone never decides.
-
-![A house page: six hours, three of them with a cut, each with the minutes charged and a receipt](docs/house.png)
-
-## Judges, start here
-
-| You score | Look at | Time |
-|---|---|---|
-| Working product | [The try page](https://lumenhour.vercel.app/#/try) in Chrome, on a laptop or an Android phone. Or in a terminal: `npm install && npm run demo` | 2 minutes |
-| Innovation | [How the house decides](#how-the-house-decides) and [What Stellar does here](#what-stellar-does-here) | 2 minutes |
-| Market fit | [Who it is for](#who-it-is-for) | 1 minute |
-| Code quality | [The contract](contract/src/lib.rs), [its tests](contract/src/test.rs) and [Check it yourself](#check-it-yourself) | 5 minutes |
-
-The contract on testnet, Stellar's free test network: [`CAH3TX4CV5X2ODU55PQG6UWRDF3ZPAKK425KYJLFQO6BKKHJSQXTXSM6`](https://stellar.expert/explorer/testnet/contract/CAH3TX4CV5X2ODU55PQG6UWRDF3ZPAKK425KYJLFQO6BKKHJSQXTXSM6)
-
-**What is real and what is not**
-
-| Real | Simulated | Not done |
-|---|---|---|
-| The contract, every signature and every payment, on Stellar testnet | All rooms in `npm run demo` and in the results below | No real home has used it yet |
-| Two chargers pulled by hand, on a phone and on a laptop | Four of the five rooms on the try page | No seller has agreed to it yet |
-| | Test money, and minutes that last one second in the demo | No outside audit |
-
-## How the house decides
-
-Once an hour each phone signs what it saw, with a key that cannot leave its browser. The contract checks the signatures and goes
-through the hour minute by minute:
-
-- **If at least two phones are awake and most of them say the same, that is the state of the house.**
-- On a tie, or with fewer than two phones awake, the house stays as it was. It starts dark.
-
-An example with five phones. "Asleep" means that the battery is empty or the page is closed.
-
-| Minute | Room 1 | Room 2 | Room 3 | Room 4 | Room 5 | The house is | Why |
-|---|---|---|---|---|---|---|---|
-| 1 | lit | lit | lit | lit | lit | **lit** | everybody agrees |
-| 2 | lit | lit | dark | lit | lit | **lit** | only room 3 is dark: somebody kicked the plug |
-| 3 | dark | dark | dark | dark | lit | **dark** | a cut. Room 5 is wrong or lies |
-| 4 | asleep | asleep | asleep | asleep | lit | **dark** | one phone alone changes nothing |
-
-Minute 2 may be common. In sensor data from Accra, when one device at a site had no power, another device at the
-same site still had it in about 94 to 98% of the two-minute windows
-([student team's notes](https://github.com/ASU-MICS-2028/mle-group-4-capstone/blob/main/knowledge/dataset/gridwatch.md)).
-Minute 4 matters in long cuts, when phones run flat one after the other.
+1. **The seller** sets a price for an hour of light and sends one link to the rooms.
+2. **Each room** reads the terms, agrees on its own phone and puts in its money. When all have agreed, the house opens.
+3. **An old phone in each room** stays on its charger and notes every minute with and without power.
+4. **Every hour** the contract compares the phones and pays the seller for the lit minutes.
+5. **At the end** the money for the dark minutes goes back to the rooms.
 
 ```mermaid
-flowchart TB
+flowchart LR
   R["Rooms"] -- "money, once" --> C["Contract on Stellar"]
   P["Phones on chargers"] -- "one signed report an hour" --> C
   C -- "money for lit minutes" --> S["Seller"]
   C -- "the rest" --> R
 ```
+
+**The rule for each minute:** if at least two phones are awake and most of them say the same, that is the state of the house. On a tie, or
+with fewer phones, the house stays as it was. It starts dark. An example with five phones:
+
+| Minute | The phones say | The house is | Why |
+|---|---|---|---|
+| 1 | 5 lit | **lit** | everybody agrees |
+| 2 | 4 lit, 1 dark | **lit** | somebody kicked a plug |
+| 3 | 1 lit, 4 dark | **dark** | a cut, and one phone is wrong or lies |
+| 4 | 1 lit, 4 silent | **dark** | one phone alone changes nothing |
+
+## Is it secure and reliable?
+
+| What can go wrong | What happens |
+|---|---|
+| I, or anybody else, want to take the money | The contract has no owner and cannot be changed. It can only pay the seller for lit minutes and give the rest back to the rooms |
+| A room says "dark" to save money, or "lit" to help the seller | Nothing, as long as two honest phones are awake |
+| Somebody changes a report or sends it for another room | The contract refuses it. Each phone signs with a key that cannot be copied out of its browser |
+| The seller changes the price or adds a room after people agreed | The agreements no longer count, and the house does not open |
+| The internet goes down with the light | The phone keeps counting and sends its hours later. An hour waits up to six hours for it |
+| My website disappears | The money is not in it. Anybody can close the hours on the contract, and at the end the unspent money goes back |
+| Several phones lie together | **Possible.** They win when they outnumber the honest phones that are awake |
+| Every phone goes silent while the house is lit | **Possible.** The house stays lit and the rooms keep paying, up to the money they put in. Any room can leave |
+
+It is tested, but it is not ready for real money. Nobody outside has audited it, and it has not yet run for days on real phones.
 
 ## Results
 
@@ -90,129 +100,106 @@ phones behave this well. At least three of the five phones are always honest and
 Every hour, right or wrong, is in [`data/random-hours.jsonl`](data/random-hours.jsonl) with its transaction. [The last one](https://stellar.expert/explorer/testnet/tx/35c953dcc4912fc9fc3b5fa9235decefb95feb321cc0420a12377baf3d3ac430).
 <!-- /results -->
 
-**Real chargers**
+**Two real chargers, pulled by hand**
 
 | Device | What happened |
 |---|---|
-| Samsung A16, Chrome | Pulled during a one-minute test hour. [The contract received 21 dark seconds](https://stellar.expert/explorer/testnet/tx/9da0f5d16e7834189730ea6430824a66583d77658366c8703bc65942185bf480) from this phone: room 5 in `npm run verify 577090`. The house stayed lit |
-| Windows laptop, Chrome | Pulled for 16 seconds. The contract received 16 dark seconds, on an earlier copy of the contract: [its report](https://stellar.expert/explorer/testnet/tx/740253cc80a0bb9d8303f23c4979b34109cf14c8527e2e266dc9a0b17adc6f61) |
+| Samsung A16, Chrome | [The contract received 21 dark seconds](https://stellar.expert/explorer/testnet/tx/9da0f5d16e7834189730ea6430824a66583d77658366c8703bc65942185bf480) from this phone in a one-minute test hour, and the house stayed lit. It is room 5 in `npm run verify 577090` |
+| Windows laptop, Chrome | Out for 16 seconds, and [the report](https://stellar.expert/explorer/testnet/tx/740253cc80a0bb9d8303f23c4979b34109cf14c8527e2e266dc9a0b17adc6f61) says 16 dark seconds. This was on an earlier copy of the contract |
+
+## What is real and what is not
+
+| Real | Simulated | Not done yet |
+|---|---|---|
+| The contract, every signature and every payment, on Stellar testnet | All rooms in `npm run demo` and in the 154 hours | No real house runs on it |
+| Two chargers pulled by hand | Four of the five rooms on the try page | No outside audit |
+| | Test money, and minutes that last one second in the demo | No full month: a house may last that long, but I have not run one |
 
 ## Who it is for
 
-**First: a hostel or a shared compound in Nigeria** where everybody pays one person for generator hours. At the University of Ibadan,
-residents of one hostel complained of irregular generator hours "despite prior agreements promising three hours of generator use
-daily" ([Union of Campus Journalists, May 2026](https://www.ucjui.com/the-illusion-of-comfort-in-ui-private-hostels/)).
+**First: hostels and shared compounds in Nigeria** where the rooms pay one person for light. The hostel above pays after the month. With
+Lumenhour the rooms put the money in first, and it comes back for every dark minute. That is a change of habit.
 
-**Then: places where the price already depends on the hours of light.**
+**Why a seller would accept it:** the money is already there, so nobody has to knock on doors for it. That is my reasoning. No seller has used
+it yet.
 
-- Baghdad's price list for December 2026 has 24 hours a day at 9,000 dinars per ampere, and noon to 6 in the morning at 7,000
-  ([copy of the letter](https://www.amsebehm2017.com/2026/11/2026_0570603213.html)).
-- Sidon in Lebanon sets one price per kilowatt-hour for at least 12 hours a day, and a higher one above 17 hours
-  ([Daily Beirut](https://dailybeirut.com/en/lebanon-news/sidon-municipality-generator-subscription-costs-september/)).
-- Neighbourhood generators in Iraq took in "around USD 4 billion in 2018"
-  ([International Energy Agency](https://iea.blob.core.windows.net/assets/fb1f67b9-3515-4b5a-bb40-06ca0b83ef70/Iraq_Energy_Outlook.pdf)).
+**Then: cities where homes buy hours of power from a neighbourhood generator.** Baghdad's official price for December 2026 is 9,000 dinars
+per ampere for 24 hours a day, and 7,000 for noon to 6 in the morning
+([copy of the letter](https://www.amsebehm2017.com/2026/11/2026_0570603213.html)). Such generators in Iraq took in "around USD 4 billion in
+2018" ([International Energy Agency](https://iea.blob.core.windows.net/assets/fb1f67b9-3515-4b5a-bb40-06ca0b83ef70/Iraq_Energy_Outlook.pdf)).
 
-**Why would a seller accept it?** The money is already there, so nobody has to knock on doors for it, and "you do not pay for the dark
-hours" helps to fill rooms. This is my reasoning. No seller has told me so.
+## Why Stellar
 
-**It is useful without money too.** With a price of zero, the contract is a shared record of the hours a house really got. The site does
-not offer this yet.
-
-## What Stellar does here
-
-- **It checks the phone itself.** A browser can make a signing key that nobody can copy (P-256), and a Stellar contract can check its
-  signatures (`secp256r1_verify`). So no monitoring company has to stand between the phone and the money.
-- **It pays every hour.** That needs tiny fees. The results above show what closing an hour costs.
-- **Everybody agrees to the same terms with their own account.** The seller sends one link. Each room reads the terms and agrees on its own
-  phone. If anyone changes the price or adds a room afterwards, the agreements no longer count.
-- **No server of mine is involved.** The site talks to Stellar directly. Even the agreements are kept on Stellar.
+- **The contract checks each phone itself.** A browser can make a signing key that cannot be copied (P-256), and a Stellar contract can check
+  its signatures (`secp256r1_verify`). No monitoring company stands between the phone and the money. [Code](contract/src/lib.rs)
+- **It pays every hour.** That only makes sense with tiny fees: 0.021 XLM to close an hour for five rooms.
+- **Everybody agrees with their own account.** The agreements are kept on Stellar too. [Code](lib/plan.ts)
+- **There is no server.** The site talks to Stellar directly.
 
 Without a contract, the seller or I would hold the money and keep the record.
 
-## Can somebody cheat?
-
-| Attempt | What happens |
-|---|---|
-| One room always says "dark" to save money, or "lit" to help the seller | Nothing, as long as two honest phones are awake. One phone never decides |
-| Somebody changes a report, sends it twice, or sends it for another room or hour | The contract refuses it, or counts it once |
-| The seller changes the terms or adds an invented room after people agreed | The agreements no longer count, and the house does not open |
-| A link lists somebody else's phone for your room, or hides unusual terms | Your phone does not let you agree |
-| The seller invents rooms before people agree | **Possible.** The link shows how many rooms there are, so count them against the rooms you know |
-| Several phones lie together | **Possible.** They win when they outnumber the honest phones that are awake. Two are enough if the others are silent |
-
-The seller can end the house and a room can leave at any time. Both take effect after the running hour.
-
 ## Use it in a house
 
-You need at least three rooms, each with an old Android phone and Chrome.
+You need at least three rooms, each with an old Android phone, Chrome, and a socket that goes off with the light.
 
-1. **Each room** opens [Phone](https://lumenhour.vercel.app/#/phone) and sends its code to the seller.
-2. **The seller** pastes the codes in [New house](https://lumenhour.vercel.app/#/new), sets the price, the hours and the start, and sends one link back.
-3. **Each room** opens the link on the same phone, reads the terms and agrees. When the last one has agreed, the house opens by itself.
-4. **The phones** stay on their chargers with the page open. Use a socket that goes off with the light.
+1. Each room opens [Phone](https://lumenhour.vercel.app/#/phone) and sends its code to the seller.
+2. The seller pastes the codes in [New house](https://lumenhour.vercel.app/#/new), sets the terms and sends one link back.
+3. Each room opens the link on the same phone, reads the terms and agrees.
+4. The phones stay on their chargers with the page open.
 
-If the internet goes down with the power, the phone keeps counting and sends its hours later.
+<img src="docs/agree.png" width="260" alt="What a room sees before it agrees: the price, the hours, the most it can pay, and its own room in the list">
 
-## Check it yourself
+## Run it yourself
 
-You need Node 22.12 or newer. There is nothing to configure, because the scripts make their own test accounts.
+You need Node 22.12 or newer. No key and no wallet: the scripts make their own test accounts.
 
 | Command | What it shows | Time |
 |---|---|---|
 | `npm install && npm run demo` | Three houses on testnet, and eight attempts to cheat them | 90 seconds |
-| `npm run apart` | A seller and three rooms that never share a key, and attempts to change their agreement | 2 minutes |
-| `npm run verify` | Works out every hour in [`data/`](data) again from the phones' signatures, without a network | seconds |
-| `npm run verify <house>` | The same from Stellar, for any house of about the last week | seconds |
-| `npm test` | Unit tests | seconds |
-| `npm run many -- 4 3` | New random hours on testnet, compared with the truth they were made from | 4 minutes |
-| `npm run dev` | The site | |
+| `npm run apart` | A seller and three rooms that never share a key | 2 minutes |
+| `npm run verify` | Works out every hour in [`data/`](data) again from the phones' signatures | seconds |
+| `npm test` | 45 unit tests | seconds |
+| `npm run many -- 4 3` | New random hours on testnet, compared with the truth | 4 minutes |
 
-The contract needs Rust 1.101 with the `wasm32v1-none` target, and `stellar-cli` 30:
+For the contract you need Rust 1.101 with the `wasm32v1-none` target, and `stellar-cli` 30:
 
 ```bash
 cd contract
 cargo test                          # 25 tests
 stellar contract build              # the same bytes as the live contract: compare with wasmHash in deployment.json
-cd .. && node scripts/planted.mjs   # plants 21 bugs, one at a time, and counts how many the tests catch
+cd .. && node scripts/planted.mjs   # plants 21 bugs, one at a time: the tests caught 21 of 21
 ```
 
-GitHub does not run these checks at the moment, so please run them yourself. The last run caught 21 of 21. The first run caught 19, and that story is in [`BUILDLOG.md`](BUILDLOG.md).
+GitHub does not run these checks at the moment, so please run them yourself.
 
 ## Find your way in the code
 
 | Path | What is in it |
 |---|---|
 | [`contract/src/lib.rs`](contract/src/lib.rs) | The whole contract: `open`, `report`, `close`, `top_up`, `leave`, `stop` |
-| [`lib/minutes.ts`](lib/minutes.ts) | The house rule again in TypeScript, used by the site and the verifier |
+| [`lib/minutes.ts`](lib/minutes.ts) | The house rule again in TypeScript, for the site and the verifier |
 | [`lib/plan.ts`](lib/plan.ts) | The link that everybody agrees to, and the checks before a room agrees |
-| [`lib/phone.ts`](lib/phone.ts), [`src/meter.ts`](src/meter.ts) | The phone's key and its reports, and the meter that runs on the phone page |
+| [`src/meter.ts`](src/meter.ts), [`lib/phone.ts`](lib/phone.ts) | The meter on the phone page, and the phone's key and reports |
 | [`lib/verify.ts`](lib/verify.ts) | Works an hour out again from the signatures |
 
 ## Known limits
 
-- A phone shows whether its socket has power, not how strong the power is. On a power bank or an inverter it always looks lit.
 - Only Chrome and Edge tell a page about the charger. iPhones, Safari and Firefox cannot be meters.
-- The page must stay open. Keeping phones alive is hard: a study in Accra went from 989 active phones to 310 in about three months
-  ([paper](https://cseweb.ucsd.edu/~ppannuto/pubs/klugman19scale.pdf)).
-- If every phone goes silent while the house is lit, the house stays lit and the rooms keep paying, up to the money they put in. A room can
-  leave at any time.
-- An hour closes at once when every phone has reported. If one is silent, it closes six hours later.
-- A house has 3 to 22 rooms. The contract allows 40, but every agreement contains the whole list of rooms, and 23 agreements do not fit in one
-  Stellar transaction.
-- Prices are in test XLM, Stellar's own coin. Real use needs a stable coin. The rooms' phones pay the network fees.
-- An agreement cannot be taken back before the start time. A second link does not cancel the first one.
-- Somebody who sees a link early could take its house number. No money moves then, and the seller has to send a new link.
-- The accounts live in the browser. If its data is deleted, they are gone. Before real money, they must be proper wallets.
+- The page must stay open on the phone.
+- A phone sees whether its socket has power. On a power bank or an inverter it always looks lit.
+- A house has 3 to 22 rooms.
+- It uses test money, and the accounts live in the browser. Real use needs a stable coin and proper wallets.
+
+The full list, with reasons, is in [`docs/limits.md`](docs/limits.md).
 
 ## Related work
 
-- [NetBond](https://github.com/Enginv1x/netbond) is the closest project I found in this event. It pays internet customers back from a
-  provider's bond, and one monitor signs the outages. Lumenhour is about electricity, and the customers' own phones decide together.
-- [Ejet Elkahraba](https://ejet-elkahraba.com/) in Lebanon sends alerts about cuts from its own sensors. I found no refunds there.
-- [GridWatch](https://www.eecs.berkeley.edu/~prabal/pubs/papers/klugman14gridwatch.pdf) showed in 2014 that phones on chargers can time a
-  power cut together: ten phones on one power strip agreed within about one second in 19 of 20 trials. This project stands on that idea.
+- [GridWatch](https://www.eecs.berkeley.edu/~prabal/pubs/papers/klugman14gridwatch.pdf) (2014): ten phones on one power strip timed a cut within
+  about one second of each other in 19 of 20 trials. This project stands on that idea.
+- [NetBond](https://github.com/Enginv1x/netbond) is the closest project I found in this event. It pays internet customers back from a provider's
+  bond, and one monitor signs the outages. Here the customers' own phones decide together.
 
 ## How it was built
 
-Everything was built during the event, from 27 December 2026, with help from Claude Code. [`BUILDLOG.md`](BUILDLOG.md) tells what broke and how it
-was fixed. MIT licence.
+All of it during the event, from 27 December 2026, with help from Claude Code. [`BUILDLOG.md`](BUILDLOG.md) tells what broke and how it was fixed.
+MIT licence. Automated reviewers can start at [`AGENTS.md`](AGENTS.md).
