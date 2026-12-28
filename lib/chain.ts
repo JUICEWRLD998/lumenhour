@@ -31,7 +31,9 @@ async function patient<T>(ask: () => Promise<T>): Promise<T> {
       return await ask();
     } catch (e) {
       const { code, message = "" } = e as { code?: number | string; message?: string };
-      const busy = code === -32004 || /fetch failed|failed to fetch|network|timeout|429|50[234]/i.test(message);
+      // The SDK fails with "undefined or null to object" when the server sends an empty answer.
+      const busy = code === -32004
+        || /fetch failed|failed to fetch|network|timeout|429|50[234]|undefined or null to object/i.test(message);
       if (busy && attempt === 6) throw new Error("Stellar’s test network does not answer right now");
       if (!busy) throw e instanceof Error ? e : new Error(message || String(e));
       await sleep(400 * 2 ** attempt * (0.5 + Math.random()));
