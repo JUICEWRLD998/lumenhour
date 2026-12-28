@@ -194,6 +194,8 @@ GitHub does not run these checks at the moment, so please run them yourself. The
 - Only Chrome and Edge tell a page about the charger. iPhones, Safari and Firefox cannot be meters.
 - The page must stay open. Keeping phones alive is hard: a study in Accra went from 989 active phones to 310 in about three months
   ([paper](https://cseweb.ucsd.edu/~ppannuto/pubs/klugman19scale.pdf)).
+- If every phone goes silent while the house is lit, the house stays lit and the rooms keep paying, up to the money they put in. A room can
+  leave at any time.
 - An hour closes at once when every phone has reported. If one is silent, it closes six hours later.
 - A house has 3 to 22 rooms. The contract allows 40, but every agreement contains the whole list of rooms, and 23 agreements do not fit in one
   Stellar transaction.
