@@ -187,7 +187,9 @@ function House({ phase }: { phase: Extract<Phase, { rooms: Seen[] }> }) {
       </ul>
       {phase.name === "live" && (
         <p role="status" className="min-h-12 sm:min-h-6">
-          {alone ? "Your phone is alone with this, so nothing changes for the house." : "The rooms agree."}
+          {!alone ? "The rooms agree."
+            : state ? "Only your phone says dark, so the house stays lit."
+            : "The house is dark. Only your phone still has power, so nobody pays for this minute."}
         </p>
       )}
     </section>
@@ -228,6 +230,9 @@ function Result({ phase, real, again }: { phase: Extract<Phase, { name: "done" }
       <p className="flex flex-wrap gap-x-6 gap-y-2">
         <Receipt href={txLink(phase.tx)}>See the payment on Stellar</Receipt>
         <a className="link" href={`#/house/${phase.house}`}>Open house {phase.house}</a>
+      </p>
+      <p className="max-w-[60ch] text-sm text-muted">
+        One test account pays for all five rooms here, so Stellar shows the money of the five rooms together.
       </p>
       <div className="flex flex-wrap gap-3">
         <a className="button button--primary button--lg inline-flex no-underline" href="#/new">Set up a real house</a>
