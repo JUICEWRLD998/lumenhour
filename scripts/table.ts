@@ -41,7 +41,7 @@ for (const { house, place } of homes) {
   rows.push(`| [${house}](https://lumenhour.vercel.app/#/house/${house}), ${place} | ${counted.length} | ${flat} | ${lit} | ${flat - lit} | ${ended} | ${alone} | ${a.hours.length - counted.length} |`);
 }
 
-interface Run { kind: "quiet" | "cut" | "stopped"; ok: boolean; house: number; truth: number; ms: number; fee?: number; tx: string }
+interface Run { kind: "quiet" | "cut" | "stopped"; ok: boolean; house: number; hour: number; truth: number; ms: number; fee?: number; tx: string }
 const log = "data/random-hours.jsonl";
 const runs: Run[] = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
 const of = (kind: Run["kind"]) => runs.filter((r) => r.kind === kind);
@@ -54,9 +54,18 @@ const last = runs.findLast((r) => r.tx);
 const flatOver = runs.reduce((n, r) => n + (r.tx ? MINUTES - r.truth : 0), 0);
 let trusted = 0;
 let fooled = 0;
+/** Hours in which at least one phone reported something wrong. */
+const lied = { cut: 0, quiet: 0 };
+const truths = new Map(runs.filter((r) => r.tx).map((r) => [`${r.house}/${r.hour}`, r]));
 for (const id of new Set(runs.filter((r) => r.tx).map((r) => r.house))) {
   const a = readArchive(id);
   if (!a) throw new Error(`House ${id} is not in data/. Run: npm run collect ${id}`);
+  a.hours.forEach((h, i) => {
+    const run = truths.get(`${id}/${i}`);
+    // A right hour has the true minutes in the contract's own record, also in runs that kept only the count.
+    if (!run || run.kind === "stopped" || !run.ok) return;
+    if (h.reports.some((r) => ((r.lit ^ h.closed!.lit) & r.seen) !== 0n)) lied[run.kind]++;
+  });
   a.rooms.forEach((_, room) => {
     let state = false;
     for (const h of a.hours) {
@@ -79,15 +88,16 @@ const text = [
     ...rows,
   ].join("\n")),
   "",
-  "**Simulated rooms, real contract.** A script makes up when the light was on, and five phones report it. One of them lies or sits on a",
-  "loose plug, and often another one sleeps. The contract then has to find the true minutes. This tests the code. It cannot show that real",
-  "phones behave this well. At least three of the five phones are always honest and awake, so a miss would mean a bug.",
+  "**Simulated rooms, real contract.** A script makes up when the light was on, and five phones report it. In most hours one of them",
+  "lies or sits on a loose plug, and often another one sleeps. The contract then has to find the true minutes. This tests the code. It cannot",
+  "show that real phones behave this well. At least three of the five phones are always honest and awake, so a miss would mean a bug.",
   "",
   "| | Result |",
   "|---|---|",
   `| Hours with a cut, right to the minute | ${score(of("cut"))} |`,
-  `| Hours without a cut, where the faulty phone must change nothing | ${score(of("quiet"))} |`,
-  `| The same hours if a single phone decided, tried with each room in turn | ${trusted - fooled} of ${trusted} |`,
+  `| Hours without a cut, right to the minute | ${score(of("quiet"))} |`,
+  `| Of these ${of("cut").length + of("quiet").length} hours, how many had a phone that reported something wrong | ${lied.cut + lied.quiet} |`,
+  `| The same hours if one phone alone decided, tried with each room in turn | wrong in ${fooled} of ${trusted} |`,
   `| Dark minutes that a flat price would have charged each room for | ${flatOver} |`,
   `| Houses that stopped because of the network or our code | ${of("stopped").length} |`,
   `| Time to close and pay an hour | ${times.length ? `${(times[times.length >> 1]! / 1000).toFixed(1)} s median, ${(times.at(-1)! / 1000).toFixed(1)} s slowest` : "no runs yet"} |`,

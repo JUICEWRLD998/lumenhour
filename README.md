@@ -2,20 +2,21 @@
 
 **Pay for light only while it is on.**
 
-In a shared house, the rooms often pay one person for light, and the price stays the same when the light fails. With Lumenhour the money
+In a shared house, the rooms often pay one person for light, which means electricity, and the price stays the same when the light fails. With Lumenhour the money
 waits in a contract on Stellar. Phones on their chargers note every minute with and without power. The seller is paid for the lit
-minutes, and the rest goes back to the rooms. In 154 simulated hours on testnet, every one was right to the minute.
+minutes, and the rest goes back to the rooms. In 154 simulated hours on testnet, the contract found the true minutes every time.
 
-**[Try it in one minute](https://lumenhour.vercel.app/#/try)** (no wallet, no login) · [Open the app](https://lumenhour.vercel.app) · [The contract on testnet](https://stellar.expert/explorer/testnet/contract/CAH3TX4CV5X2ODU55PQG6UWRDF3ZPAKK425KYJLFQO6BKKHJSQXTXSM6)
+**[Try it in two minutes](https://lumenhour.vercel.app/#/try)** (no wallet, no login) · [Open the app](https://lumenhour.vercel.app) · [The contract on testnet](https://stellar.expert/explorer/testnet/contract/CAH3TX4CV5X2ODU55PQG6UWRDF3ZPAKK425KYJLFQO6BKKHJSQXTXSM6)
 
 ![The page of a test house: six hours, three of them with a cut, each with its lit minutes, its price and a receipt](docs/house.png)
 
 ## For judges: three minutes
 
 1. **Cut the light.** Open [the try page](https://lumenhour.vercel.app/#/try) in Chrome and start the hour. Press "Cut the light in the whole
-   house". You see the minutes turn dark, and at the end money comes back.
+   house". The house and the four simulated rooms turn dark, and at the end money comes back.
 2. **Try to fool it.** Run it again on a laptop or an Android phone, and pull only your own charger. Your room turns dark, but the house stays lit: one phone never decides.
-3. **Check the payment.** Press "See the payment on Stellar" on the result.
+3. **Check the payment.** Press "See the payment on Stellar" on the result. One test account pays for all five rooms there, so the refund is five
+   times the amount for your room.
 4. **Or use a terminal:** `npm install && npm run demo` runs three houses and eight attempts to cheat them, in about 90 seconds.
 
 | You score | Read |
@@ -67,14 +68,14 @@ with fewer phones, the house stays as it was. It starts dark. An example with fi
 
 | What can go wrong | What happens |
 |---|---|
-| I, or anybody else, want to take the money | The contract has no owner and cannot be changed. It can only pay the seller for lit minutes and give the rest back to the rooms |
+| I, or anybody else, want to take the money | The contract has no owner and cannot be changed. It can only pay the seller for the minutes it counts as lit, and give the rest back to the rooms |
 | A room says "dark" to save money, or "lit" to help the seller | Nothing, as long as two honest phones are awake |
 | Somebody changes a report or sends it for another room | The contract refuses it. Each phone signs with a key that cannot be copied out of its browser |
 | The seller changes the price or adds a room after people agreed | The agreements no longer count, and the house does not open |
-| The internet goes down with the light | The phone keeps counting and sends its hours later. An hour waits up to six hours for it |
-| My website disappears | The money is not in it. Anybody can close the hours on the contract, and at the end the unspent money goes back |
+| The internet goes down with the light | The phone keeps counting and sends its hours later. An hour waits up to six hours for it. After that, the phones that did report decide |
+| My website disappears | The money is not in it. Anybody can close the hours on the contract, and at the end the unspent money goes back. But a phone page that is reloaded stops reporting |
 | Several phones lie together | **Possible.** They win when they outnumber the honest phones that are awake |
-| Every phone goes silent while the house is lit | **Possible.** The house stays lit and the rooms keep paying, up to the money they put in. Any room can leave |
+| No phone reports for more than six hours | **Possible.** The last state stands. If that was lit, the rooms pay even in a blackout, up to the money they put in. Any room can leave |
 
 It is tested, but it is not ready for real money. Nobody outside has audited it, and it has not yet run for days on real phones.
 
@@ -83,15 +84,16 @@ It is tested, but it is not ready for real money. Nobody outside has audited it,
 <!-- results: written by npm run table -->
 **Real homes:** none yet.
 
-**Simulated rooms, real contract.** A script makes up when the light was on, and five phones report it. One of them lies or sits on a
-loose plug, and often another one sleeps. The contract then has to find the true minutes. This tests the code. It cannot show that real
-phones behave this well. At least three of the five phones are always honest and awake, so a miss would mean a bug.
+**Simulated rooms, real contract.** A script makes up when the light was on, and five phones report it. In most hours one of them
+lies or sits on a loose plug, and often another one sleeps. The contract then has to find the true minutes. This tests the code. It cannot
+show that real phones behave this well. At least three of the five phones are always honest and awake, so a miss would mean a bug.
 
 | | Result |
 |---|---|
 | Hours with a cut, right to the minute | 81 of 81 |
-| Hours without a cut, where the faulty phone must change nothing | 73 of 73 |
-| The same hours if a single phone decided, tried with each room in turn | 569 of 770 |
+| Hours without a cut, right to the minute | 73 of 73 |
+| Of these 154 hours, how many had a phone that reported something wrong | 126 |
+| The same hours if one phone alone decided, tried with each room in turn | wrong in 201 of 770 |
 | Dark minutes that a flat price would have charged each room for | 1045 |
 | Houses that stopped because of the network or our code | 0 |
 | Time to close and pay an hour | 3.9 s median, 7.2 s slowest |
@@ -118,7 +120,7 @@ Every hour, right or wrong, is in [`data/random-hours.jsonl`](data/random-hours.
 ## Who it is for
 
 **First: hostels and shared compounds in Nigeria** where the rooms pay one person for light. The hostel above pays after the month. With
-Lumenhour the rooms put the money in first, and it comes back for every dark minute. That is a change of habit.
+Lumenhour the rooms put the money in first, and it comes back for every dark minute. They do not pay in advance today, so this asks them to change.
 
 **Why a seller would accept it:** the money is already there, so nobody has to knock on doors for it. That is my reasoning. No seller has used
 it yet.
@@ -170,7 +172,7 @@ stellar contract build              # the same bytes as the live contract: compa
 cd .. && node scripts/planted.mjs   # plants 21 bugs, one at a time: the tests caught 21 of 21
 ```
 
-GitHub does not run these checks at the moment, so please run them yourself.
+GitHub starts no jobs for my account at the moment, so please run these checks yourself.
 
 ## Find your way in the code
 

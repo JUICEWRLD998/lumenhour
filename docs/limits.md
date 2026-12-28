@@ -15,8 +15,8 @@ Everything I know that does not work, or works only partly.
 
 **The rule**
 
-- If every phone goes silent while the house is lit, the house stays lit and the rooms keep paying, up to the money they put in. A room can
-  leave at any time. This takes effect after the running hour.
+- If no phone reports for more than six hours, the last state stands. If that was lit, the rooms pay even in a blackout, up to the money they
+  put in. A room can leave at any time. This takes effect after the running hour.
 - Several phones that lie together win when they outnumber the honest phones that are awake. Two are enough if the others are silent.
 - The seller can invent rooms before people agree. The link shows how many rooms there are, so count them against the rooms you know.
 - An hour closes at once when every phone has reported. If one is silent, it closes six hours later.
@@ -33,6 +33,8 @@ Everything I know that does not work, or works only partly.
 
 - Prices are in test XLM, Stellar's own coin. Real use needs a stable coin. The rooms' phones pay the network fees.
 - The accounts live in the browser. If its data is deleted, they are gone. Before real money, they must be proper wallets.
+- If the website disappears, a phone page that is reloaded stops reporting, and the account of that room stays in the browser storage of the
+  missing site. The money is still in the contract, and it goes back when the hours are closed.
 - Nobody outside has audited the contract.
 
 **Not tried yet**
