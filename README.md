@@ -32,6 +32,9 @@ minutes, and the rest goes back to the rooms. In 154 simulated hours on testnet,
 get the light they pay for. I told him and students who live there about Lumenhour. The students like it and are willing to use it. He
 asked how secure and reliable it is. [The answer is below](#is-it-secure-and-reliable).
 
+**Two people then tried the app for about ten minutes.** They want to use it, because they would pay for the light they get and not be
+cheated. It was a short try, not a full hour in a house, so it is not in the results.
+
 **It is not only his hostel.** In January 2026, students in private hostels in Ile-Ife, Nigeria petitioned their university, because the
 electricity they had been promised did not come. One of them said: "we are not getting what we paid for"
 ([news report](https://thenigeriaeducationnews.com/2026/01/15/students-petition-student-affairs-over-prolonged-power-failure-in-private-hostels/)).
