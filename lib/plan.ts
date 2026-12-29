@@ -38,22 +38,29 @@ export const WAIT = 6 * 3600;
 export const MOST_ROOMS = 22;
 const MOST_HOURS = 24 * 366;
 const LEDGER_SECONDS = 5;
+/** Maximum ledgers past `start` a plan's signatures may stay valid (~25 min): handles ledger drift, stops retroactive opening. */
+const MAX_UNTIL_SLACK = 300;
 
 export async function makePlan(p: Omit<Plan, "house" | "until">): Promise<Plan> {
-  const ahead = Math.max(0, p.start - await networkTime()) / LEDGER_SECONDS;
-  return { ...p, house: freeNumber(), until: await latestLedger() + Math.ceil(ahead) };
+  const [now, ledger] = await Promise.all([networkTime(), latestLedger()]);
+  const ahead = Math.max(0, p.start - now) / LEDGER_SECONDS;
+  return { ...p, house: freeNumber(), until: ledger + Math.ceil(ahead) };
 }
 
 /**
  * Why this device must not sign the plan, or null. A link can come from anyone, and some terms could take a
- * room's money: a phone that is not its own, short minutes, or no time to wait for a phone without network.
+ * room's money: a phone that is not its own, short minutes, no time to wait for a phone without network, or
+ * signatures that stay valid after the start time so the house could be opened retroactively.
  */
-export function unfair(p: Plan, who: string, phone: Uint8Array | null, now: number): string | null {
+export function unfair(p: Plan, who: string, phone: Uint8Array | null, now: number, ledger: number): string | null {
   const own = p.rooms.find((r) => r.payer === who);
   if (!own && who !== p.seller) return "This account is not part of the plan";
   if (own && (!phone || toCode(own.phone) !== toCode(phone))) return "The plan lists another phone for your room";
   if (p.minute !== 60 || p.wait !== WAIT) return "The plan does not use real hours";
   if (p.start <= now) return "The start time has passed";
+  if (p.until <= ledger) return "The plan has expired";
+  const maxUntil = ledger + Math.ceil((p.start - now) / LEDGER_SECONDS) + MAX_UNTIL_SLACK;
+  if (p.until > maxUntil) return "The plan stays valid after the start time";
   return null;
 }
 
@@ -153,7 +160,8 @@ const payload = (p: Plan, who: string) => hash(buildAuthorizationEntryPreimage(e
  * phone, the seller gives null. `short` is for test houses, where a minute takes a second.
  */
 export async function agree(key: Keypair, p: Plan, phone: Uint8Array | null, short = false): Promise<string> {
-  const why = unfair(short ? { ...p, minute: 60, wait: WAIT } : p, key.publicKey(), phone, await networkTime());
+  const [now, ledger] = await Promise.all([networkTime(), latestLedger()]);
+  const why = unfair(short ? { ...p, minute: 60, wait: WAIT } : p, key.publicKey(), phone, now, ledger);
   if (why) throw new Error(why);
   return writeNote(key, noteName(p), key.sign(payload(p, key.publicKey())));
 }

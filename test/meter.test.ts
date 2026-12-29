@@ -668,3 +668,37 @@ it("goes on with what an older version of this page saved", async () => {
   expect(said(c, 0)).toEqual({ seen: FULL, lit: FULL });
   expect(d.view!.house!.id).toBe(7);
 });
+
+it("clears the previous house receipt and shows the expected house while waiting", async () => {
+  const first = new Contract(1);
+  const d = await phone(first);
+  await until(1);
+  others(first, 0, { seen: FULL, lit: FULL });
+  await go(MINUTE);
+  expect(d.view).toMatchObject({ house: null, lastHouse: 7, lastSent: null });
+
+  const second = new Contract(2);
+  second.gone = true;
+  d.houses.set(9, second);
+  d.agreed = 9;
+  d.listed = 9;
+  await go(MINUTE);
+  expect(d.view).toMatchObject({ house: null, expected: 9 });
+
+  second.gone = false;
+  second.rooms[0] = { ...first.rooms[0]!, left: PRICE * 60n * 2n, until: STAYS };
+  await go(MINUTE);
+  expect(d.view).toMatchObject({ house: { id: 9 }, expected: null, lastSent: null });
+});
+
+it("does not try to close an hour while its clock is still unverified", async () => {
+  const c = new Contract(24, 0);
+  const d = new Device(c);
+  phones.push(d);
+  // Device clock starts 2 hours ahead, while the real hour has not ended yet.
+  d.ahead = 2 * HOUR;
+  await d.open();
+  await go(5 * SECOND);
+  expect(c.closed).toEqual([]);
+  expect(d.view!.problem).toBeNull();
+});

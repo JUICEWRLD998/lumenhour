@@ -42,3 +42,13 @@ What broke, why, and the fix.
   the rest as not seen, so [the last state stood](https://stellar.expert/explorer/testnet/tx/92131fae037957ba06eba42e7c068f84f9b931cb1c1abfcf097cf1db3c471553) and the seller was paid for all 60. That is now in the known limits. The run also
   met an empty answer from Stellar's server, and the site now asks again. A second run was stopped because the laptop was low on memory. The third one
   [passed](https://stellar.expert/explorer/testnet/tx/2810aa5fb495633a8f5d7015e082aa473d7e83830261f2401ff45eb10404298e).
+- **29 Dec. A plan link could stay valid long after its start time.** The join page promised that an agreement expired at the start time,
+  but never checked the signature expiry ledger encoded in the link. A dishonest seller could set it days ahead, wait until the hours had
+  passed, open the house late and close every hour at once. Fix: `unfair` now refuses any plan whose expiry ledger is already past or
+  sits more than 25 minutes after the start time, and the join page treats an expired ledger as late.
+- **29 Dec. Small gaps found across the site and verifier.** The house page now checks every phone signature in the browser, lets you inspect
+  what each phone signed, computes uncharged money across active rooms only when a room has left, shows undelivered seller money with a retry
+  button, and lets a participant close a ready hour. The try page gives opening more headroom with a countdown so minute 0 is not missed,
+  and compares your phone against the house on the same second. The meter waits for a confirmed clock before closing hours and clears old
+  receipts between houses. The home page now code-splits out the Stellar SDK (initial JS dropped from 1.13 MB to 217 kB) and ships a
+  standalone web manifest with mobile touch fixes.

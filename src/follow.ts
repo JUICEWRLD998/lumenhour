@@ -1,6 +1,6 @@
 import type { Keypair } from "@stellar/stellar-sdk";
 import { useEffect, useState } from "react";
-import { Refused, UNITS, balanceOf, networkTime, readHouse } from "../lib/chain.ts";
+import { Refused, UNITS, balanceOf, latestLedger, networkTime, readHouse } from "../lib/chain.ts";
 import { publicKey } from "../lib/phone.ts";
 import { agreed, openPlan, shareOf, signers, unfair, type Plan } from "../lib/plan.ts";
 import { knownAccount } from "./accounts.ts";
@@ -9,6 +9,8 @@ import { load } from "./store.ts";
 
 /** What must stay in an account next to the room's share: the network's minimum, and fees. */
 const SPARE = 5n * UNITS;
+/** Stellar's base reserve for an account that holds at least one agreement note (1 + 0.5 XLM). */
+const MIN_RESERVE = 15_000_000n;
 const LOOK_AGAIN = 5000;
 
 export interface View {
@@ -44,21 +46,30 @@ async function phoneKey(): Promise<Uint8Array | null> {
   return saved ? publicKey(saved.key) : null;
 }
 
+async function safeBalance(account: string): Promise<bigint> {
+  try {
+    return await balanceOf(account);
+  } catch (e) {
+    if (/not found/i.test(sayError(e))) return 0n;
+    throw e;
+  }
+}
+
 async function look(plan: Plan): Promise<View> {
-  const [house, done, now, seller, room, phone] = await Promise.all([
-    houseOf(plan), agreed(plan), networkTime(), knownAccount("seller"), knownAccount("room"), phoneKey(),
+  const [house, done, now, ledger, seller, room, phone] = await Promise.all([
+    houseOf(plan), agreed(plan), networkTime(), latestLedger(), knownAccount("seller"), knownAccount("room"), phoneKey(),
   ]);
   const mine = plan.rooms.some((r) => r.payer === room?.publicKey()) ? room! : undefined;
   const everybody = signers(plan).every((who) => done.has(who));
   return {
-    state: house ?? (now >= plan.start ? "late" : everybody ? "ready" : "asking"),
-    agreed: done, room: mine, phone, why: mine ? unfair(plan, mine.publicKey(), phone, now) : null,
+    state: house ?? (now >= plan.start || ledger >= plan.until ? "late" : everybody ? "ready" : "asking"),
+    agreed: done, room: mine, phone, why: mine ? unfair(plan, mine.publicKey(), phone, now, ledger) : null,
     seller: seller?.publicKey() === plan.seller ? seller : undefined,
-    enough: !mine || done.has(mine.publicKey()) || await balanceOf(mine.publicKey()) >= shareOf(plan) + SPARE,
+    enough: !mine || done.has(mine.publicKey()) || await safeBalance(mine.publicKey()) >= shareOf(plan) + SPARE,
   };
 }
 
-async function openHouse(sender: Keypair, plan: Plan, view: View): Promise<"open" | "taken"> {
+async function openHouse(sender: Keypair, plan: Plan, view: View): Promise<"open" | "taken" | "late"> {
   try {
     await openPlan(sender, plan, view.agreed);
     return "open";
@@ -69,8 +80,9 @@ async function openHouse(sender: Keypair, plan: Plan, view: View): Promise<"open
       if (house) return house;
       await new Promise((done) => setTimeout(done, 3000));
     }
-    const money = await Promise.all(plan.rooms.map((r) => balanceOf(r.payer)));
-    const short = money.findIndex((has) => has < shareOf(plan));
+    if (await latestLedger() >= plan.until) return "late";
+    const money = await Promise.all(plan.rooms.map((r) => safeBalance(r.payer)));
+    const short = money.findIndex((has) => has < shareOf(plan) + MIN_RESERVE);
     if (short >= 0) throw new Short(`Room ${short + 1} no longer has enough money for this plan. The seller has to make a new one.`);
     throw e instanceof Refused ? new Error("The contract did not open the house") : e;
   }
@@ -86,6 +98,7 @@ export function usePlan(plan: Plan) {
     let timer: ReturnType<typeof setTimeout>;
     const turn = async () => {
       let wrong = "";
+      let stop = false;
       try {
         let next = await look(plan);
         if (gone) return;
@@ -98,12 +111,18 @@ export function usePlan(plan: Plan) {
         }
         // Not a new step in the history, so that Back does not come here and forward again.
         if (next.state === "open") return location.replace(`#/house/${plan.house}`);
+        if (next.state === "late" || next.state === "taken") stop = true;
       } catch (e) {
-        wrong = e instanceof Short ? e.message : `${sayError(e).replace(/\.$/, "")}. This page keeps trying.`;
+        if (e instanceof Short) {
+          wrong = e.message;
+          stop = true;
+        } else {
+          wrong = `${sayError(e).replace(/\.$/, "")}. This page keeps trying.`;
+        }
       }
       if (gone) return;
       setProblem(wrong);
-      timer = setTimeout(turn, LOOK_AGAIN);
+      if (!stop) timer = setTimeout(turn, LOOK_AGAIN);
     };
     void turn();
     return () => {

@@ -1,4 +1,4 @@
-import { UNITS } from "../lib/chain.ts";
+import { UNITS } from "../lib/links.ts";
 
 /** Money with at most two decimals, or up to four below 1. The test token is testnet XLM. */
 export function coins(amount: bigint): string {

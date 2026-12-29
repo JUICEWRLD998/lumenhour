@@ -12,13 +12,18 @@ import { recompute } from "../lib/verify.ts";
 interface Result { id: number; from: string; closed: HourStory[]; wrong: string[] }
 
 async function fromLedger(id: number): Promise<Result> {
-  const house = await readHouse(id);
-  const hours = await houseStory(id, Number(house.start));
-  const closed = hours.filter((h) => h.closed);
-  const wrong = await recompute(id, house, hours, CONTRACT);
-  if (closed.length < house.next && kept.includes(id)) return fromFiles(id);
-  if (closed.length !== house.next) wrong.push(`${house.next} hours are closed, but the ledger's events show ${closed.length}`);
-  return { id, from: "the ledger", closed, wrong };
+  try {
+    const house = await readHouse(id);
+    const hours = await houseStory(id, Number(house.start));
+    const closed = hours.filter((h) => h.closed);
+    const wrong = await recompute(id, house, hours, CONTRACT);
+    if (closed.length < house.next && kept.includes(id)) return fromFiles(id);
+    if (closed.length !== house.next) wrong.push(`${house.next} hours are closed, but the ledger's events show ${closed.length}`);
+    return { id, from: "the ledger", closed, wrong };
+  } catch (e) {
+    if (kept.includes(id)) return fromFiles(id);
+    throw e;
+  }
 }
 
 async function fromFiles(id: number): Promise<Result> {

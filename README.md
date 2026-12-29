@@ -167,7 +167,7 @@ You need Node 22.12 or newer. No key and no wallet: the scripts make their own t
 | `npm install && npm run demo` | Three houses on testnet, and eight attempts to cheat them | 90 seconds |
 | `npm run apart` | A seller and three rooms that never share a key | 2 minutes |
 | `npm run verify` | Works out every hour in [`data/`](data) again from the phones' signatures | seconds |
-| `npm test` | 45 unit tests | seconds |
+| `npm test` | 48 unit tests | seconds |
 | `npm run hour` | One hour in real time, with a cut and phones in trouble. Keep the computer awake | 65 minutes |
 | `npm run many -- 4 3` | New random hours on testnet, compared with the truth | 4 minutes |
 

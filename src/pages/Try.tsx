@@ -2,10 +2,10 @@ import { Button } from "@heroui/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import {
-  CONTRACT, TEST_TOKEN, UNITS, clockOffset, closeHour, networkTime, newAccount, openHouse, readHouse, txLink, type Hour,
+  CONTRACT, TEST_TOKEN, UNITS, clockOffset, closeHour, networkTime, newAccount, openHouse, txLink, type Hour,
 } from "../../lib/chain.ts";
 import { hourOf, look, type Log } from "../../lib/log.ts";
-import { FULL, count, decide, type Seen } from "../../lib/minutes.ts";
+import { FULL, bit, count, decide, type Seen } from "../../lib/minutes.ts";
 import { newPhoneKey, publicKey, signReport } from "../../lib/phone.ts";
 import { coins, minutes, sayError } from "../format.ts";
 import { HourLine } from "../HourLine.tsx";
@@ -64,16 +64,20 @@ export function Try() {
       const phones = await Promise.all(Array.from({ length: ROOMS }, newPhoneKey));
       const keys = await Promise.all(phones.map(publicKey));
       setPhase({ name: "opening", step: "Putting the rooms' money in the contract" });
-      const offset = await clockOffset();
-      const start = (await networkTime()) + 11;
+      const [offset, netNow] = await Promise.all([clockOffset(), networkTime()]);
+      const time = () => Date.now() + offset;
+      const start = Math.max(netNow, Math.floor(time() / 1000)) + 16;
       const opened = await openHouse(
         seller, { token: TEST_TOKEN, price: PRICE, minute: 1, start, hours: 1, wait: 30 },
         keys.map((phone) => ({ payer: payer.publicKey(), phone, amount: EACH })), [payer],
       );
       const house = opened.value;
-      setPhase({ name: "opening", step: "The hour starts in a moment" });
-      const time = () => Date.now() + offset;
-      await sleep(start * 1000 - time());
+      for (let wait = start * 1000 - time(); wait > 0; wait = start * 1000 - time()) {
+        if (live.gone) return;
+        const secs = Math.ceil(wait / 1000);
+        setPhase({ name: "opening", step: secs > 1 ? `The hour starts in ${secs} seconds` : "The hour starts in a moment" });
+        await sleep(Math.min(wait, 500));
+      }
 
       const logs: Log[] = Array.from({ length: ROOMS }, () => ({}));
       const seen = () => logs.map((log) => hourOf(log, start, 1, 0));
@@ -92,7 +96,6 @@ export function Try() {
       while ((await networkTime()) < start + 60) await sleep(700);
       setPhase({ name: "closing", house, rooms, step: "The contract counts and pays" });
       const closed = await closeHour(payer, house, reports);
-      await readHouse(house);
       setPhase({ name: "done", house, rooms, hour: closed.value, tx: closed.hash, ms: closed.ms });
     } catch (e) {
       if (!live.gone) setPhase({ name: "failed", why: sayError(e) });
@@ -140,7 +143,7 @@ export function Try() {
       {running && <House phase={phase} />}
 
       {phase.name === "live" && (
-        <div className="sticky bottom-0 -mx-4 flex flex-wrap gap-3 border-t border-rule bg-paper px-4 py-4 sm:static sm:m-0 sm:border-0 sm:p-0">
+        <div className="sticky bottom-0 -mx-4 flex flex-wrap gap-3 border-t border-rule bg-paper px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:static sm:m-0 sm:border-0 sm:p-0">
           <Button size="lg" onPress={() => setHouseOn((on) => !on)}>
             {houseOn ? "Cut the light in the whole house" : "Bring the light back"}
           </Button>
@@ -160,9 +163,11 @@ export function Try() {
 }
 
 function House({ phase }: { phase: Extract<Phase, { rooms: Seen[] }> }) {
-  const { lit, sure, state } = decide(false, phase.rooms);
-  const known = phase.name === "live" ? (1n << BigInt(Math.max(0, phase.second + 1))) - 1n : FULL;
-  const alone = phase.name === "live" && differs(phase.rooms, phase.second, state);
+  const { lit, sure } = decide(false, phase.rooms);
+  const current = Math.max(0, Math.min(59, phase.name === "live" ? phase.second : 59));
+  const known = phase.name === "live" ? (1n << BigInt(Math.min(60, Math.max(0, phase.second + 1)))) - 1n : FULL;
+  const houseLit = bit(lit, current);
+  const alone = phase.name === "live" && differs(phase.rooms, current, houseLit);
   return (
     <section className="grid gap-5 rounded-lg border border-rule bg-cotton p-5 sm:p-7">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -188,7 +193,7 @@ function House({ phase }: { phase: Extract<Phase, { rooms: Seen[] }> }) {
       {phase.name === "live" && (
         <p role="status" className="min-h-12 sm:min-h-6">
           {!alone ? "The rooms agree."
-            : state ? "Only your phone says dark, so the house stays lit."
+            : houseLit ? "Only your phone says dark, so the house stays lit."
             : "The house is dark. Only your phone still has power, so nobody pays for this minute."}
         </p>
       )}
@@ -196,11 +201,10 @@ function House({ phase }: { phase: Extract<Phase, { rooms: Seen[] }> }) {
   );
 }
 
-/** True while this device sees something else than the house. */
-function differs(rooms: Seen[], second: number, state: boolean): boolean {
+/** True while this device sees something else than the house in the current minute. */
+function differs(rooms: Seen[], minute: number, houseLit: boolean): boolean {
   const mine = rooms[MINE]!;
-  const at = 1n << BigInt(Math.max(0, Math.min(59, second - 1)));
-  return (mine.seen & at) !== 0n && ((mine.lit & at) !== 0n) !== state;
+  return bit(mine.seen, minute) && bit(mine.lit, minute) !== houseLit;
 }
 
 function Result({ phase, real, again }: { phase: Extract<Phase, { name: "done" }>; real: boolean; again: () => void }) {

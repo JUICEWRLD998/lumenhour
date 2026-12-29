@@ -26,7 +26,7 @@ export function Phone() {
     void navigator.locks.request("meter", { signal: waiting.signal }, async () => {
       clearTimeout(elsewhere);
       const meter = await Meter.start(setView);
-      setState(meter ? "running" : "unsupported");
+      if (!waiting.signal.aborted) setState(meter ? "running" : "unsupported");
       await left;
       await meter?.stop();
     }).catch((e) => { if (!waiting.signal.aborted) setFailed(sayError(e)); });
@@ -68,6 +68,11 @@ function Waiting({ view }: { view: MeterView }) {
   return (
     <div className="grid max-w-xl gap-8">
       <PowerNow on={view.power} />
+      {view.expected !== null && (
+        <p role="status">
+          Waiting for house {view.expected} to open. Leave this page open; it joins as soon as every room agrees.
+        </p>
+      )}
       {view.lastHouse !== null && (
         <p>
           <a className="link" href={`#/house/${view.lastHouse}`}>House {view.lastHouse}</a> has ended for this room. What

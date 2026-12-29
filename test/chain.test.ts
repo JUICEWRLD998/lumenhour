@@ -12,6 +12,7 @@ it("asks again when the server is busy, sends an empty answer or cannot be reach
     () => answer(null),
     () => answer({ jsonrpc: "2.0", id: 1, error: { code: -32004, message: "preflight queue full; retry later" } }),
     () => { throw new TypeError("fetch failed"); },
+    () => { throw new TypeError("Load failed"); },
   ];
   for (const first of bad) {
     const fetch = vi.fn<() => Promise<Response>>(async () => answer(nothing)).mockImplementationOnce(async () => first());

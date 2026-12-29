@@ -1,10 +1,11 @@
 import { Button, Description, Label, NumberField, Radio, RadioGroup, TextArea, TextField } from "@heroui/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { UNITS, networkTime } from "../../lib/chain.ts";
-import { findRooms, type RoomId } from "../../lib/code.ts";
-import { MOST_ROOMS, WAIT, agree, decodePlan, encodePlan, makePlan, shareOf, type Plan } from "../../lib/plan.ts";
+import { findRooms, toCode, type RoomId } from "../../lib/code.ts";
+import { MOST_ROOMS, WAIT, agree, encodePlan, makePlan, shareOf, type Plan } from "../../lib/plan.ts";
 import { account } from "../accounts.ts";
 import { clock, coins, day, sayError } from "../format.ts";
+import { MyPlans, useMyPlans } from "../MyPlans.tsx";
 import { myPlans, save } from "../store.ts";
 import { Problem } from "../ui.tsx";
 
@@ -31,7 +32,9 @@ const STARTS: Record<string, (now: number) => number> = {
 function missing(rooms: RoomId[], perMinute: bigint, share: bigint): string {
   if (rooms.length < 3) return `Paste at least 3 room codes. ${rooms.length} found so far.`;
   if (rooms.length > MOST_ROOMS) return `A house can have ${MOST_ROOMS} rooms at most. You pasted ${rooms.length}.`;
-  if (new Set(rooms.map((r) => r.payer)).size < rooms.length) return "Two codes are from the same phone. Keep only its newest one.";
+  if (new Set(rooms.map((r) => r.payer)).size < rooms.length || new Set(rooms.map((r) => toCode(r.phone))).size < rooms.length) {
+    return "Two codes are from the same phone. Keep only its newest one.";
+  }
   if (perMinute <= 0n) return "Set a price above zero.";
   if (share > MOST) return "A room can hold 9,900 test XLM at most. Lower the price or the hours.";
   return "";
@@ -53,7 +56,7 @@ export function NewHouse() {
 
   const waiting = useMyPlans().filter(({ plan }) => plan.start > now);
   const rooms = findRooms(text);
-  const perMinute = BigInt(Math.round((price * Number(UNITS)) / 60));
+  const perMinute = Number.isFinite(price) && price > 0 ? BigInt(Math.round((price * Number(UNITS)) / 60)) : 0n;
   const terms = { price: perMinute, hours };
   const choices = Object.entries(STARTS).map(([name, start]) => [name, start(now)] as const).sort((a, b) => a[1] - b[1]);
   const wrong = missing(rooms, perMinute, shareOf(terms));
@@ -63,6 +66,9 @@ export function NewHouse() {
     try {
       setStep("Getting your account ready");
       const seller = await account("seller");
+      if (rooms.some((r) => r.payer === seller.publicKey())) {
+        throw new Error("The seller cannot also be a room");
+      }
       setStep("Making the plan");
       const start = STARTS[choice]!(await networkTime());
       const plan = await makePlan({ ...terms, minute: 60, seller: seller.publicKey(), start, wait: WAIT, rooms });
@@ -88,19 +94,19 @@ export function NewHouse() {
         </div>
         <TextField className="w-full" value={text} onChange={setText}>
           <Label>Room codes</Label>
-          <TextArea rows={5} className="w-full" placeholder="Paste the messages you got" />
+          <TextArea rows={5} className="w-full" placeholder="Paste the messages you got" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
           <Description>
             From 3 to {MOST_ROOMS} rooms. Whole chat messages are fine. {rooms.length} {rooms.length === 1 ? "code" : "codes"} found.
           </Description>
         </TextField>
         <div className="grid gap-6 sm:grid-cols-2">
-          <NumberField value={price} onChange={(v) => setPrice(v || 0)} minValue={0.01} maxValue={9999} fullWidth>
+          <NumberField value={price} onChange={(v) => setPrice(Number.isFinite(v) ? v : 0)} minValue={0.01} maxValue={9999} fullWidth>
             <Label>Price of one hour, per room, in XLM</Label>
             <NumberField.Group>
               <NumberField.DecrementButton /><NumberField.Input /><NumberField.IncrementButton />
             </NumberField.Group>
           </NumberField>
-          <NumberField value={hours} onChange={(v) => setHours(Math.max(1, Math.round(v || 1)))} minValue={1} maxValue={8784} fullWidth>
+          <NumberField value={hours} onChange={(v) => setHours(Number.isFinite(v) ? Math.max(1, Math.min(8784, Math.round(v))) : 1)} minValue={1} maxValue={8784} fullWidth>
             <Label>How many hours</Label>
             <NumberField.Group>
               <NumberField.DecrementButton /><NumberField.Input /><NumberField.IncrementButton />
@@ -169,38 +175,4 @@ export function Terms({ title, price, hours, start, seller }:
 
 function Term({ name, children }: { name: string; children: ReactNode }) {
   return <div className="flex justify-between gap-4"><dt className="text-muted">{name}</dt><dd className="m-0 text-right">{children}</dd></div>;
-}
-
-/** The plans this browser made, the newest first. */
-function useMyPlans() {
-  const [plans, setPlans] = useState<{ link: string; plan: Plan }[]>([]);
-  useEffect(() => {
-    const read = (link: string) => {
-      const plan = decodePlan(link);
-      return plan ? [{ link, plan }] : [];
-    };
-    void myPlans().then((links) => setPlans(links.flatMap(read)), () => undefined);
-  }, []);
-  return plans;
-}
-
-/** Each link leads to the plan, and to the house once it is open. */
-export function MyPlans() {
-  const plans = useMyPlans();
-  if (plans.length === 0) return null;
-  return (
-    <section className="grid content-start gap-3">
-      <h2>Houses you sell to</h2>
-      <ul className="m-0 list-none border-t border-rule p-0">
-        {plans.map(({ link, plan }) => (
-          <li key={link} className="border-b border-rule">
-            <a className="flex justify-between gap-4 py-4 no-underline hover:bg-cotton" href={`#/join/${link}`}>
-              <span className="font-medium whitespace-nowrap">House {plan.house}</span>
-              <span className="num text-muted">{day(plan.start)}, {clock(plan.start)}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
 }

@@ -130,7 +130,7 @@ function RoomPart({ plan, view, room, start, refresh }: { plan: Plan; view: View
           by {start}, nothing is paid. Your agreement counts until then and cannot be taken back. A newer plan does not
           cancel this one: agree to both, and both can take money.
         </p>
-        <p className="text-muted">You can close this page. Keep the Phone page open, it joins by itself.</p>
+        <p className="text-muted">You can close this page. Keep the <a className="link" href="#/phone">Phone page</a> open, it joins by itself.</p>
       </Part>
     );
   }

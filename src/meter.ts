@@ -59,6 +59,8 @@ export interface MeterView {
   offline: boolean;
   house: Saved["house"];
   lastHouse: number | null;
+  /** House this room agreed to that has not opened yet, if any. */
+  expected: number | null;
   /** Hour of the house that is running, and what this phone saw of it. Null before the start and after the end. */
   now: { hour: number; seen: Seen } | null;
   before: { hour: number; seen: Seen }[];
@@ -116,6 +118,7 @@ export class Meter {
   private backSince: number | null = null;
   private trouble: string | null = null;
   private notSaved = false;
+  private expected: number | null = null;
   private timers: ReturnType<typeof setInterval>[] = [];
   private unfollow = () => {};
   private halt = () => {};
@@ -143,6 +146,8 @@ export class Meter {
     await out.save("phone", saved);
     const phone = await publicKey(saved.key);
     meter = new Meter(saved, power, phone, await out.knownAccount(), changed, out);
+    const agreed = await out.load<number>(EXPECTED);
+    meter.expected = !saved.house && agreed !== undefined && agreed !== saved.lastHouse ? agreed : null;
     meter.run();
     return meter;
   }
@@ -229,7 +234,7 @@ export class Meter {
       code: this.payer && roomCode({ phone: this.phone, payer: this.payer.publicKey() }),
       power: this.power.on(),
       offline: !this.out.online(),
-      house, lastHouse, lastSent, money,
+      house, lastHouse, expected: house ? null : this.expected, lastSent, money,
       now: house && running >= 0 && running < house.hours ? seen(running) : null,
       before: Array.from({ length: Math.min(over, 24) }, (_, i) => seen(over - 1 - i)),
       waiting: waiting.length + Math.max(0, over - nextToSign),
@@ -300,6 +305,7 @@ export class Meter {
     const payer = (await this.account()).publicKey();
     // Anyone can list this phone in a house of their own, and the network then names that one. So the agreed house comes first.
     const agreed = await this.out.load<number>(EXPECTED);
+    this.expected = agreed !== undefined && agreed !== this.saved.lastHouse ? agreed : null;
     const [listed] = await this.ask(() => this.out.findPhone(this.phone)) ?? [];
     for (const id of new Set([agreed, listed])) {
       if (id === undefined) continue;
@@ -310,8 +316,10 @@ export class Meter {
       const hours = endOf(h, room);
       if (h.minute !== MINUTE || h.next >= hours) continue;
       this.saved.nextToSign = this.saved.lastHouse === id ? Math.max(this.saved.nextToSign, h.next) : h.next;
+      if (this.saved.lastHouse !== id) this.saved.lastSent = null;
       this.saved.house = { id, room, start: Number(h.start), hours };
       this.saved.lastHouse = id;
+      this.expected = null;
       return this.keep();
     }
   }
@@ -335,12 +343,14 @@ export class Meter {
       await this.sign(house, state.next);
       await this.deliver(house, state);
       state = await this.close(house, state);
+      house.hours = endOf(state, house.room);
       await this.countMoney(house, state);
       if (state.next < house.hours) return;
     }
     // This house is over. The phone is free for the next one.
     this.saved.house = null;
     this.saved.waiting = [];
+    this.saved.lastSent = null;
     this.saved.money = null;
     await this.keep();
   }
@@ -380,6 +390,7 @@ export class Meter {
 
   /** Closes every hour that can be closed, one after the other. */
   private async close(house: NonNullable<Saved["house"]>, state: House): Promise<House> {
+    if (!this.clock.sure) return state;
     while (state.next < house.hours && this.ended(house, state.next)) {
       const lastCall = house.start + (state.next + 1) * HOUR + state.wait;
       if (this.now() >= lastCall && this.now() < this.backSince! + RETURNING) break;

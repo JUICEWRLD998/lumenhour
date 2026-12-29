@@ -2,22 +2,19 @@ import {
   Account, Address, Asset, BASE_FEE, Keypair, Networks, Operation, StrKey, Transaction, TransactionBuilder, authorizeEntry,
   inspectAuthEntry, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
-import deployment from "../deployment.json" with { type: "json" };
+import { CONTRACT, UNITS, contractLink, txLink } from "./links.ts";
 import type { Report } from "./phone.ts";
 
+export { CONTRACT, UNITS, contractLink, txLink };
+
 export const NETWORK = Networks.TESTNET;
-export const CONTRACT = deployment.contract;
 const server = new rpc.Server("https://soroban-testnet.stellar.org");
 /** Test money: the network's own coin, which its Friendbot gives away. */
 export const TEST_TOKEN = Asset.native().contractId(NETWORK);
 /** Reads need a source account, but any address will do. */
 const NOBODY = StrKey.encodeEd25519PublicKey(new Uint8Array(32));
-export const UNITS = 10_000_000n;
 /** The most we offer to get in when the network is full, 0.001 XLM. It charges only what was needed. */
 const TOP_FEE = "10000";
-
-export const txLink = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
-export const contractLink = (id: string) => `https://stellar.expert/explorer/testnet/contract/${id}`;
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -33,7 +30,7 @@ async function patient<T>(ask: () => Promise<T>): Promise<T> {
       const { code, message = "" } = e as { code?: number | string; message?: string };
       // The SDK fails with "undefined or null to object" when the server sends an empty answer.
       const busy = code === -32004
-        || /fetch failed|failed to fetch|network|timeout|429|50[234]|undefined or null to object/i.test(message);
+        || /fetch failed|failed to fetch|load failed|network|timeout|econnreset|etimedout|socket|429|50[0234]|undefined or null to object/i.test(message);
       if (busy && attempt === 6) throw new Error("Stellar’s test network does not answer right now");
       if (!busy) throw e instanceof Error ? e : new Error(message || String(e));
       await sleep(400 * 2 ** attempt * (0.5 + Math.random()));
@@ -297,14 +294,17 @@ export interface HourStory {
 
 /** Everything published about one house. The network keeps events for about seven days. */
 export async function houseStory(house: number, since: number, contract = CONTRACT): Promise<HourStory[]> {
-  const { sequence, closeTime } = await patient(() => server.getLatestLedger());
-  const { oldestLedger } = await patient(() => server.getHealth());
-  const age = Math.max(0, Math.ceil((Number(closeTime) - since) / 5));
+  const [{ sequence, closeTime }, { oldestLedger }] = await Promise.all([
+    patient(() => server.getLatestLedger()),
+    patient(() => server.getHealth()),
+  ]);
+  const age = Math.max(0, Math.ceil((Number(closeTime) - since) / 4));
   const topic = u32(house).toXDR("base64");
   const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [contract], topics: [["*", topic, "*"]] }];
   const hours = new Map<number, HourStory>();
-  const startLedger = Math.max(oldestLedger + 10, sequence - age - 400);
+  const startLedger = Math.min(sequence, Math.max(oldestLedger + 10, sequence - age - 400));
   let page = await patient(() => server.getEvents({ startLedger, filters, limit: 200 }));
+  let prevCursor = "";
   for (;;) {
     for (const event of page.events) {
       const [name, , hour] = event.topic.map((t) => scValToNative(t)) as [string, number, number];
@@ -314,6 +314,8 @@ export async function houseStory(house: number, since: number, contract = CONTRA
       if (name === "reported") story.reports.push({ room: data.room, seen: data.seen, lit: data.lit, sig: new Uint8Array(data.sig) });
       if (name === "closed") story.closed = { lit: data.lit, sure: data.sure, phones: data.phones, paid: data.paid, tx: event.txHash, at: event.ledgerClosedAt };
     }
+    if (!page.cursor || page.cursor === prevCursor) break;
+    prevCursor = page.cursor;
     const reached = Number(BigInt(page.cursor.split("-")[0]!) >> 32n);
     if (reached >= sequence) break;
     const { cursor } = page;
@@ -329,3 +331,7 @@ export const stopHouse = (seller: Keypair, house: number, contract = CONTRACT) =
 /** A room leaves with the hour that is running, and gets its unspent money back after it. */
 export const leaveHouse = (payer: Keypair, house: number, room: number, contract = CONTRACT) =>
   send<void>(payer, "leave", [u32(house), u32(room)], [], contract);
+
+/** Tries again to deliver money that an account could not receive earlier. */
+export const deliverHouse = (payer: Keypair, house: number, contract = CONTRACT) =>
+  send<void>(payer, "deliver", [u32(house)], [], contract);

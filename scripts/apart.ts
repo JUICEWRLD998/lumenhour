@@ -33,6 +33,8 @@ check("A room does not agree when the plan lists another phone for it",
   await refused(agree(payers[0]!, plan, own(1), true), /another phone/));
 check("A room does not agree to minutes that last a second, except in a test like this",
   await refused(agree(payers[0]!, plan, own(0)), /real hours/));
+check("A room does not agree when signatures stay valid long after the start time",
+  await refused(agree(payers[0]!, { ...plan, until: plan.until + 10_000 }, own(0), true), /after the start/));
 await Promise.all([agree(seller!, plan, null, true), agree(payers[0]!, plan, own(0), true), agree(payers[1]!, plan, own(1), true)]);
 const early = await agreed(plan);
 check(`3 of 4 agreed, and the house cannot open yet`, early.size === 3 && await refused(openPlan(stranger!, plan, early), /Not everybody/));

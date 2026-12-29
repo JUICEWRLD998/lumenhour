@@ -50,15 +50,20 @@ test("a room does not agree to terms that could take its money", async () => {
   const p = plan(await rooms(3));
   const [me, other] = p.rooms as [RoomId, RoomId];
   const before = p.start - 60;
-  const why = (more: Partial<Plan>, phone: Uint8Array | null = me.phone, now = before) => unfair({ ...p, ...more }, me.payer, phone, now);
+  const ledger = p.until - 12;
+  const why = (more: Partial<Plan>, phone: Uint8Array | null = me.phone, now = before, atLedger = ledger) =>
+    unfair({ ...p, ...more }, me.payer, phone, now, atLedger);
   expect(why({})).toBeNull();
-  expect(unfair(p, p.seller, null, before)).toBeNull();
+  expect(unfair(p, p.seller, null, before, ledger)).toBeNull();
+  expect(why({ until: ledger + 12 + 60 })).toBeNull();
   expect(why({}, other.phone)).toMatch(/another phone/);
   expect(why({}, null)).toMatch(/another phone/);
   expect(why({ minute: 1 })).toMatch(/real hours/);
   expect(why({ wait: 0 })).toMatch(/real hours/);
   expect(why({}, me.phone, p.start)).toMatch(/start time/);
-  expect(unfair(p, Keypair.random().publicKey(), me.phone, before)).toMatch(/not part/);
+  expect(why({ until: ledger })).toMatch(/expired/);
+  expect(why({ until: ledger + 12 + 500 })).toMatch(/after the start/);
+  expect(unfair(p, Keypair.random().publicKey(), me.phone, before, ledger)).toMatch(/not part/);
 });
 
 test("a room puts in the price of every minute", () => {

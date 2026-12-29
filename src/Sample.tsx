@@ -1,4 +1,4 @@
-import { txLink } from "../lib/chain.ts";
+import { txLink } from "../lib/links.ts";
 import { FULL, maskOf } from "../lib/minutes.ts";
 import { HourLine } from "./HourLine.tsx";
 import { Receipt } from "./ui.tsx";

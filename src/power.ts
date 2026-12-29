@@ -13,7 +13,8 @@ export interface Power {
 export async function watchPower(changed: (on: boolean) => void): Promise<Power | null> {
   const get = (navigator as { getBattery?: () => Promise<BatteryManager> }).getBattery;
   if (!get) return null;
-  const battery = await get.call(navigator);
+  const battery = await get.call(navigator).catch(() => null);
+  if (!battery) return null;
   const tell = () => changed(battery.charging);
   battery.addEventListener("chargingchange", tell);
   return {

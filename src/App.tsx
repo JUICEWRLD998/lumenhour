@@ -1,11 +1,13 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
+import { CONTRACT, contractLink } from "../lib/links.ts";
 import { Home } from "./pages/Home.tsx";
-import { HousePage } from "./pages/House.tsx";
-import { Join } from "./pages/Join.tsx";
-import { NewHouse } from "./pages/New.tsx";
-import { Phone } from "./pages/Phone.tsx";
-import { Try } from "./pages/Try.tsx";
 import { useRoute } from "./route.ts";
+
+const HousePage = lazy(() => import("./pages/House.tsx").then((m) => ({ default: m.HousePage })));
+const Join = lazy(() => import("./pages/Join.tsx").then((m) => ({ default: m.Join })));
+const NewHouse = lazy(() => import("./pages/New.tsx").then((m) => ({ default: m.NewHouse })));
+const Phone = lazy(() => import("./pages/Phone.tsx").then((m) => ({ default: m.Phone })));
+const Try = lazy(() => import("./pages/Try.tsx").then((m) => ({ default: m.Try })));
 
 const PLACES = [["phone", "Phone"], ["new", "New house"], ["try", "Try it"]] as const;
 
@@ -28,16 +30,21 @@ export function App() {
         </nav>
       </header>
       <main className="flex-1 py-8 sm:py-12">
-        {place === "try" ? <Try />
-          : place === "phone" ? <Phone />
-          : place === "new" ? <NewHouse />
-          : place === "join" ? <Join key={id} link={id} />
-          : place === "house" && /^\d{1,9}$/.test(id) ? <HousePage key={id} id={Number(id)} />
-          : <Home />}
+        <Suspense fallback={<p className="text-muted">Loading</p>}>
+          {place === "try" ? <Try />
+            : place === "phone" ? <Phone />
+            : place === "new" ? <NewHouse />
+            : place === "join" ? <Join key={id} link={id} />
+            : place === "house" && /^\d{1,9}$/.test(id) ? <HousePage key={id} id={Number(id)} />
+            : <Home />}
+        </Suspense>
       </main>
       <footer className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-rule py-6 text-sm text-muted">
         <span>Runs on Stellar testnet. All money here is test money.</span>
-        <a className="link" href="https://github.com/JUICEWRLD998/lumenhour">Source code</a>
+        <span className="flex gap-5">
+          <a className="link" href={contractLink(CONTRACT)} target="_blank" rel="noreferrer">Contract</a>
+          <a className="link" href="https://github.com/JUICEWRLD998/lumenhour">Source code</a>
+        </span>
       </footer>
     </div>
   );

@@ -1,5 +1,5 @@
+import { MyPlans } from "../MyPlans.tsx";
 import { Sample } from "../Sample.tsx";
-import { MyPlans } from "./New.tsx";
 
 const filled = "button button--primary button--lg inline-flex no-underline";
 const plain = "button button--tertiary button--lg inline-flex no-underline";
